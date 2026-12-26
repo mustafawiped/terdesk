@@ -2,6 +2,15 @@
 
 Issues and pull requests are welcome in English or Turkish. For a large change, open an issue first.
 
+## Good places to start
+
+- Try TerDesk on a server you can afford to lose and report what was wrong or unclear.
+- Add a language. It is one file, see [below](#texts-and-languages).
+- Pick an open [issue](https://github.com/mustafawiped/terdesk/issues). Leave a comment first, so work is not done twice.
+
+Code comments and the scripts in `dev/` are in Turkish for now. English comments are fine in your change, and you can ask in the
+issue if something is unclear.
+
 ## Run it
 
 You need Rust, Node.js 24 and `cargo install tauri-cli --version "^2" --locked`.
@@ -40,4 +49,17 @@ use it to check dropped and frozen networks, full sessions, changed host keys an
 cargo test --manifest-path src-tauri/Cargo.toml -- --ignored --test-threads=4
 ```
 
-The scripts in `dev/deneme/` drive the real window from end to end. [README.tr.md](README.tr.md) lists them.
+The scripts in `dev/deneme/` drive the real window from end to end against that server. Keep `npm --prefix ui run dev` running, open the
+debug build with `dev/deneme/ac.ps1`, then run them with a folder for the screenshots, for example `node dev/deneme/dosyalar.mjs $env:TEMP`.
+
+| Script | What it checks |
+|---|---|
+| `baglan.mjs` | Saves the test server; run it once, first |
+| `dosyalar.mjs` | Files and Editor |
+| `uygulamalar.mjs` | Terminal, System, Services, Packages, Docker, transfers, a dropped connection |
+| `pencereler.mjs` | Moving, snapping and resizing windows, two servers at once |
+| `docker-guncelleme.mjs` | Docker tabs and updates |
+| `guvenlik.mjs` | Key sign-in, a changed server identity, sudo |
+| `ingilizce.mjs` | Untranslated or overflowing text in the English interface |
+
+The Docker parts need a container called `selam` on the server, and `docker-guncelleme.mjs` also needs a pending update.
