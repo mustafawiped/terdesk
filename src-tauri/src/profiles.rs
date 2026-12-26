@@ -61,7 +61,7 @@ pub fn load_profiles(app: AppHandle) -> Result<Vec<Profile>> {
             let copy = file.with_extension("bozuk.json");
             let _ = std::fs::copy(&file, &copy);
             AppError::other(format!(
-                "Kayıtlı sunucular okunamadı (servers.json bozuk): {e}. Kopyası: {}",
+                "Could not read the saved servers (servers.json is damaged): {e}. A copy is at: {}",
                 copy.display()
             ))
         }),

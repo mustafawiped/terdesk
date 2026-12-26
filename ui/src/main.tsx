@@ -3,6 +3,9 @@ import "@fontsource-variable/recursive/full.css";
 import "@xterm/xterm/css/xterm.css";
 import "./styles.css";
 import { App } from "./App";
+import { lang } from "./i18n";
+
+document.documentElement.lang = lang;
 
 // Tarayıcının kendi sağ tık menüsü masaüstü hissini bozar; yazı alanlarında kalsın.
 addEventListener("contextmenu", (e) => {

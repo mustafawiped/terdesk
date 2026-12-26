@@ -2,6 +2,7 @@ import { Check, type LucideIcon } from "lucide-react";
 import { Component, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { Entry } from "./lib/parse";
+import { t } from "./i18n";
 
 export interface MenuItem {
   label: string;
@@ -97,8 +98,8 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { error: E
     if (!this.state.error) return this.props.children;
     return (
       <div className="empty" role="alert">
-        <p>Bu pencerede bir hata oluştu: {this.state.error.message}</p>
-        <button className="btn" onClick={() => this.setState({ error: null })}>Yeniden dene</button>
+        <p>{t("Something went wrong in this window: {0}", this.state.error.message)}</p>
+        <button className="btn" onClick={() => this.setState({ error: null })}>{t("Try again")}</button>
       </div>
     );
   }

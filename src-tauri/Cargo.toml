@@ -1,6 +1,6 @@
 [package]
 name = "terdesk"
-version = "0.1.0"
+version = "0.2.0"
 description = "Ubuntu sunucular için SSH üzerinden çalışan masaüstü"
 authors = ["mustafawiped"]
 edition = "2024"

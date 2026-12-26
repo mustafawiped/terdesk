@@ -38,7 +38,7 @@ impl From<russh::Error> for AppError {
             | russh::Error::Disconnect
             | russh::Error::KeepaliveTimeout => AppError::Disconnected,
             russh::Error::ChannelOpenFailure(_) => AppError::other(
-                "Sunucu bu bağlantıda daha fazla oturum açtırmıyor (sshd MaxSessions sınırı). Açık terminallerden birini kapatıp dene.",
+                "The server allows no more sessions on this connection (sshd MaxSessions limit). Close one of the open terminals and try again.",
             ),
             other => AppError::Network { message: other.to_string() },
         }

@@ -1,13 +1,13 @@
 import { useMemo, useRef, useState, type PointerEvent } from "react";
 import { must, useDesk, useMeters, usePoll, useWin, type Sample } from "../desk";
 import { explain, isCancelled } from "../ipc";
-import { bytes, duration, matches } from "../lib/format";
+import { bytes, duration, matches, percent } from "../lib/format";
 import { parseProcesses, type Process } from "../lib/parse";
 import * as sh from "../lib/shell";
 import { Menu, type MenuState } from "../ui";
+import { locale, plural, t } from "../i18n";
 
-const pct = (n: number) => `%${Math.round(n)}`;
-const rate = (n: number) => `${bytes(n)}/sn`;
+const rate = (n: number) => t("{0}/s", bytes(n));
 type Row = Process & { cpu: number };
 type Key = "cpu" | "rss" | "age" | "pid" | "command" | "user";
 
@@ -61,14 +61,14 @@ export function Monitor() {
     const sudo = p.user !== desk.info.user;
     const command = sh.kill(p.pid, signal);
     const ok = await desk.confirm({
-      title: signal === "TERM" ? "Süreç kapatılsın mı?" : "Süreç zorla kapatılsın mı?",
-      body: `${p.command}${signal === "KILL" ? "\nKaydedilmemiş verisi kaybolabilir." : ""}`,
-      command, sudo, action: signal === "TERM" ? "Kapat" : "Zorla kapat", danger: true,
+      title: signal === "TERM" ? t("End this process?") : t("Force this process to end?"),
+      body: `${p.command}${signal === "KILL" ? t("\nIts unsaved data may be lost.") : ""}`,
+      command, sudo, action: signal === "TERM" ? t("End process") : t("Force end"), danger: true,
     });
     if (!ok) return;
     try {
       must(await win.run(command, { sudo }));
-      desk.toast(`${p.pid} numaralı sürece kapanma isteği gönderildi`);
+      desk.toast(t("Asked process {0} to end", p.pid));
     } catch (e) {
       if (!isCancelled(e)) desk.toast(explain(e), "error");
     }
@@ -82,18 +82,18 @@ export function Monitor() {
     </th>
   );
 
-  if (!stats) return <p className="empty">Ölçümler alınıyor…</p>;
+  if (!stats) return <p className="empty">{t("Taking measurements…")}</p>;
   return (
     <div className="monitor">
       <p className="facts">
-        <span>{desk.info.os}</span><span>{stats.cores.length} çekirdek</span><span>{duration(stats.uptime)} önce açıldı</span>
-        <span title="Son 1, 5 ve 15 dakikanın ortalama yükü">Yük {stats.load.map((l) => l.toLocaleString("tr")).join("  ")}</span>
+        <span>{desk.info.os}</span><span>{plural(stats.cores.length, "{0} core", "{0} cores")}</span><span>{t("Up {0}", duration(stats.uptime))}</span>
+        <span title={t("Average load over the last 1, 5 and 15 minutes")}>{t("Load {0}", stats.load.map((l) => l.toLocaleString(locale)).join("  "))}</span>
       </p>
       <div className="charts">
-        <Chart title="İşlemci" points={of("cpu")} max={100} format={pct} />
-        <Chart title="Bellek" points={of("mem")} max={100} format={pct} detail={`${bytes(stats.memUsed)} / ${bytes(stats.memTotal)}`} />
-        <Chart title="Gelen ağ" points={net.rx} format={rate} />
-        <Chart title="Giden ağ" points={net.tx} format={rate} />
+        <Chart title={t("CPU")} points={of("cpu")} max={100} format={percent} />
+        <Chart title={t("Memory")} points={of("mem")} max={100} format={percent} detail={`${bytes(stats.memUsed)} / ${bytes(stats.memTotal)}`} />
+        <Chart title={t("Network in")} points={net.rx} format={rate} />
+        <Chart title={t("Network out")} points={net.tx} format={rate} />
       </div>
       <div className="disks">
         {stats.disks.map((d) => {
@@ -102,31 +102,31 @@ export function Monitor() {
             <div key={d.mount} className="disk">
               <span><b>{d.mount}</b> <small>{d.device}</small></span>
               <i className="bar"><i className={full >= 90 ? "high" : ""} style={{ width: `${full}%` }} /></i>
-              <span>{bytes(d.size - d.used)} boş, toplam {bytes(d.size)} ({pct(full)} dolu)</span>
+              <span>{t("{0} free of {1} ({2} full)", bytes(d.size - d.used), bytes(d.size), percent(full))}</span>
             </div>
           );
         })}
       </div>
       <div className="toolbar">
-        <h3>Süreçler</h3>
-        <input className="search" type="search" placeholder="Program, kullanıcı, no" aria-label="Süreçlerde ara" value={filter} onChange={(e) => setFilter(e.target.value)} />
-        <button className="btn" disabled={!shown.some((p) => p.pid === picked)} onClick={() => void kill(shown.find((p) => p.pid === picked)!, "TERM")}>Süreci kapat</button>
+        <h3>{t("Processes")}</h3>
+        <input className="search" type="search" placeholder={t("Program, user, PID")} aria-label={t("Search processes")} value={filter} onChange={(e) => setFilter(e.target.value)} />
+        <button className="btn" disabled={!shown.some((p) => p.pid === picked)} onClick={() => void kill(shown.find((p) => p.pid === picked)!, "TERM")}>{t("End selected")}</button>
       </div>
       <div className="table-wrap">
         <table className="grid procs">
-          <thead><tr>{th("command", "Program")}{th("user", "Kullanıcı")}{th("cpu", "İşlemci")}{th("rss", "Bellek")}{th("age", "Süre")}{th("pid", "No")}</tr></thead>
+          <thead><tr>{th("command", "Program")}{th("user", t("User name"))}{th("cpu", t("CPU"))}{th("rss", t("Memory"))}{th("age", t("Age"))}{th("pid", t("PID"))}</tr></thead>
           <tbody>
             {shown.map((p) => (
               <tr key={p.pid} aria-selected={p.pid === picked} onClick={() => setPicked(p.pid)}
                 onContextMenu={(e) => {
                   setPicked(p.pid);
                   setMenu({ x: e.clientX, y: e.clientY, items: [
-                    { label: "Kapat", run: () => void kill(p, "TERM") },
-                    { label: "Zorla kapat", danger: true, run: () => void kill(p, "KILL") },
+                    { label: t("End process"), run: () => void kill(p, "TERM") },
+                    { label: t("Force end"), danger: true, run: () => void kill(p, "KILL") },
                   ] });
                 }}>
                 <td className="command" title={p.command}>{p.command}</td><td>{p.user}</td>
-                <td className="num">%{p.cpu.toLocaleString("tr", { maximumFractionDigits: 1 })}</td>
+                <td className="num">{percent(p.cpu, 1)}</td>
                 <td className="num">{bytes(p.rss)}</td><td className="num">{duration(p.age)}</td><td className="num">{p.pid}</td>
               </tr>
             ))}
@@ -161,10 +161,10 @@ function Chart(p: { title: string; points: { at: number; value: number }[]; max?
       <figcaption>
         <span>{p.title}</span>
         <b>{at ? p.format(at.value) : now ? p.format(now.value) : "-"}</b>
-        <small>{at ? new Date(at.at).toLocaleTimeString("tr") : (p.detail ?? "")}</small>
+        <small>{at ? new Date(at.at).toLocaleTimeString(locale) : (p.detail ?? "")}</small>
       </figcaption>
       <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" onPointerMove={move} onPointerLeave={() => setHover(null)}
-        role="img" aria-label={`${p.title}, son beş dakika. Şu an ${now ? p.format(now.value) : "bilinmiyor"}`}>
+        role="img" aria-label={t("{0}, last five minutes. Now {1}", p.title, now ? p.format(now.value) : t("unknown"))}>
         <path className="mid" d={`M0 ${H / 2}H${W}`} />
         {p.points.length > 1 && <><path className="area" d={`${line}L${W} ${H}L${x(0).toFixed(1)} ${H}Z`} /><path className="line" d={line} /></>}
         {at && <path className="cross" d={`M${x(hover!)} 0V${H}`} />}

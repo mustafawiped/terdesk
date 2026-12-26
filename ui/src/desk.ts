@@ -4,6 +4,7 @@ import type { ExecResult, LocalFile, Profile } from "./ipc";
 import { friendly } from "./ipc";
 import { EXIT } from "./lib/shell";
 import type { CpuTicks, Entry, ServerInfo, Stats, UpdateInfo } from "./lib/parse";
+import { t } from "./i18n";
 
 export interface RunOptions {
   sudo?: boolean;
@@ -139,8 +140,8 @@ export const useWinActive = () => useContext(WinActiveContext);
 
 /** Çıkış kodu sıfır değilse anlaşılır bir hata fırlatır. */
 export function must(r: ExecResult): ExecResult {
-  if (r.code === EXIT.exists) throw new Error("Bu adda bir öğe zaten var.");
-  if (r.code !== 0) throw new Error(friendly(r.stderr) || `Komut ${r.code} koduyla bitti.`);
+  if (r.code === EXIT.exists) throw new Error(t("An item with this name already exists."));
+  if (r.code !== 0) throw new Error(friendly(r.stderr) || t("The command ended with code {0}.", r.code));
   return r;
 }
 

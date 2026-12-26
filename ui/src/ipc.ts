@@ -1,5 +1,6 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { fromBackend, t } from "./i18n";
 
 export type AuthKind = "password" | "key" | "agent";
 
@@ -61,23 +62,23 @@ export function asAppError(e: unknown): AppError {
   return { kind: "other", message: e instanceof Error ? e.message : String(e) };
 }
 
-/** Sunucudan gelen İngilizce hatanın anlaşılır karşılığı; tanınmayan metin olduğu gibi kalır. */
+/** Sunucudan gelen hatanın anlaşılır karşılığı; tanınmayan metin olduğu gibi kalır. */
 export function friendly(stderr: string): string {
   const text = stderr.trim();
   const known: [RegExp, string][] = [
-    [/port is already allocated|address already in use/i, "Bu kapı sunucuda zaten kullanılıyor."],
-    [/container name .* is already in use/i, "Bu adda bir kapsayıcı zaten var."],
-    [/permission denied|operation not permitted|access denied|authentication is required/i, "Bu işlem için yetkin yok."],
-    [/no space left on device/i, "Sunucunun diskinde yer kalmadı."],
-    [/read-only file system/i, "Bu disk salt okunur."],
-    [/no such file or directory/i, "Dosya ya da klasör artık orada değil."],
-    [/file exists|cannot overwrite existing/i, "Bu adda bir dosya zaten var."],
-    [/not a directory/i, "Bu bir klasör değil."],
-    [/into itself|subdirectory of itself/i, "Bir klasör kendi içine konamaz."],
-    [/directory not empty/i, "Klasör boş değil."],
+    [/port is already allocated|address already in use/i, t("This port is already in use on the server.")],
+    [/container name .* is already in use/i, t("A container with this name already exists.")],
+    [/permission denied|operation not permitted|access denied|authentication is required/i, t("You do not have permission to do this.")],
+    [/no space left on device/i, t("The server's disk is full.")],
+    [/read-only file system/i, t("This disk is read-only.")],
+    [/no such file or directory/i, t("The file or folder is no longer there.")],
+    [/file exists|cannot overwrite existing/i, t("A file with this name already exists.")],
+    [/not a directory/i, t("This is not a folder.")],
+    [/into itself|subdirectory of itself/i, t("A folder cannot be put inside itself.")],
+    [/directory not empty/i, t("The folder is not empty.")],
   ];
   const hit = known.find(([re]) => re.test(text));
-  return hit ? hit[1] : text;
+  return hit ? hit[1] : fromBackend(text);
 }
 
 export const isDenied = (stderr: string) => /permission denied|operation not permitted|access denied/i.test(stderr);
@@ -86,23 +87,23 @@ export function explain(e: unknown): string {
   const err = asAppError(e);
   switch (err.kind) {
     case "disconnected":
-      return "Sunucuyla bağlantı koptu.";
+      return t("The connection to the server was lost.");
     case "timeout":
-      return "Sunucu zamanında yanıt vermedi.";
+      return t("The server did not answer in time.");
     case "sudoRequired":
-      return "Bu işlem yönetici yetkisi istiyor.";
+      return t("This needs administrator rights.");
     case "sudoWrong":
-      return "Parola yanlış ya da bu kullanıcının sudo yetkisi yok.";
+      return t("Wrong password, or this user cannot use sudo.");
     case "cancelled":
-      return "İptal edildi.";
+      return t("Canceled.");
     case "passphraseNeeded":
-      return "Bu anahtar parolayla korunuyor. Anahtar parolasını yaz.";
+      return t("This key is protected. Type its passphrase.");
     case "unknownHost":
-      return "Bu sunucunun kimliği henüz onaylanmadı.";
+      return t("This server's identity is not accepted yet.");
     case "hostKeyChanged":
-      return "Sunucunun kimliği değişmiş.";
+      return t("The server's identity changed.");
     case "network":
-      return `Sunucuya ulaşılamadı: ${err.message}`;
+      return t("Could not reach the server: {0}", fromBackend(err.message));
     default:
       return friendly(err.message);
   }

@@ -4,17 +4,19 @@ import { createRequire } from "node:module";
 const require = createRequire(new URL("../../ui/package.json", import.meta.url));
 const { chromium } = require("playwright-core");
 
-export async function attach() {
+/** Betikler düğmeleri Türkçe adlarıyla bulur; pencere başka dilde açıksa çevrilir. */
+export async function attach(lang = "tr") {
   const browser = await chromium.connectOverCDP("http://127.0.0.1:9337");
   const page = browser.contexts()[0].pages()[0];
   page.setDefaultTimeout(8000);
+  if (await page.evaluate((l) => document.documentElement.lang !== l && (localStorage.setItem("terdesk.lang", l), true), lang)) await page.reload();
   const problems = [];
   page.on("pageerror", (e) => problems.push(`sayfa hatası: ${e.message}`));
   page.on("console", (m) => m.type() === "error" && problems.push(`konsol: ${m.text()}`));
   return { browser, page, problems };
 }
 /** Sayfayı baştan yükler ve kayıtlı test sunucusuna bağlanır. */
-export async function login(page) {
+export async function login(page, connect = "Bağlan") {
   // İşletim sisteminin dosya pencereleri ve sürükle-bırak olayı sayfadan sürülemez; yalnız onlar taklit edilir.
   await page.route(/@tauri-apps_plugin-dialog\.js/, (r) => r.fulfill({
     contentType: "text/javascript",
@@ -29,7 +31,7 @@ export async function login(page) {
   await page.evaluate(() => (window.__sec = {}));
   await page.locator(".server").first().click();
   await page.locator("input[type=password]").fill("terdesk-deneme");
-  await page.getByRole("button", { name: "Bağlan", exact: true }).click();
+  await page.getByRole("button", { name: connect, exact: true }).click();
   await page.locator(".desk-icon").first().waitFor();
 }
 export const ssh = (c) => execFileSync("docker", ["exec", "terdesk-test", "sh", "-c", c], { encoding: "utf8" });

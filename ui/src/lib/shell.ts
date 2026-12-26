@@ -87,7 +87,7 @@ export const receive = (target: string, bytes: number) => {
   const t = q(target);
   return (
     `p=${q(target + ".terdesk-yarim")}; trap 'rm -f -- "$p"' EXIT; cat > "$p" || exit 1; ` +
-    `[ "$(stat -c %s -- "$p")" -eq ${bytes} ] || { rm -f -- "$p"; echo 'Dosya eksik ulaştı.' >&2; exit ${EXIT.short}; }; ` +
+    `[ "$(stat -c %s -- "$p")" -eq ${bytes} ] || { rm -f -- "$p"; echo 'The file arrived incomplete.' >&2; exit ${EXIT.short}; }; ` +
     `if [ -e ${t} ]; then ${mustFit(target, bytes)}cat -- "$p" > ${t}; else mv -T -- "$p" ${t}; fi`
   );
 };

@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState } from "react";
 import { must, useWin, type ConfirmOptions } from "../../desk";
 import { explain, isCancelled } from "../../ipc";
 import type { Container } from "../../lib/parse";
+import { t } from "../../i18n";
 
 export type DockerTab = "containers" | "images" | "volumes" | "networks" | "cleanup";
 
@@ -25,7 +26,7 @@ export const DockerContext = createContext<DockerApi>(null!);
 export const useDocker = () => useContext(DockerContext);
 
 export const STATE: Record<string, string> = {
-  running: "Çalışıyor", exited: "Kapalı", created: "Oluşturuldu", paused: "Duraklatıldı", restarting: "Yeniden başlıyor", dead: "Hata verdi",
+  running: t("Running"), exited: t("Stopped"), created: t("Created"), paused: t("Paused"), restarting: t("Restarting"), dead: t("Failed"),
 };
 export const dot = (s: string) => (s === "running" ? "active" : s === "dead" || s === "restarting" ? "failed" : "inactive");
 

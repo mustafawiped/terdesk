@@ -6,8 +6,9 @@ import { parseContainerStats, type Container, type Load } from "../../lib/parse"
 import * as sh from "../../lib/shell";
 import { LogView } from "../LogView";
 import { dot, STATE, useDocker } from "./shared";
+import { t } from "../../i18n";
 
-const DONE = { start: "başlatıldı", stop: "durduruldu", restart: "yeniden başlatıldı", rm: "silindi" };
+const DONE = { start: t("started"), stop: t("stopped"), restart: t("restarted"), rm: t("deleted") };
 
 export function Containers() {
   const desk = useDesk();
@@ -24,19 +25,19 @@ export function Containers() {
 
   const act = (c: Container, action: sh.ContainerAction) =>
     void d.act(sh.container(action, c.name), `${c.name}: ${DONE[action]}`,
-      action === "rm" ? { title: `${c.name} silinsin mi?`, body: "Kapsayıcı ve birimlere yazılmamış verisi kalıcı olarak silinir. Geri alınamaz.", action: "Kalıcı olarak sil", danger: true }
-        : action === "stop" ? { title: `${c.name} durdurulsun mu?`, body: c.image, action: "Durdur", danger: true } : undefined);
+      action === "rm" ? { title: t("Delete {0}?", c.name), body: t("The container and any data not stored in volumes are deleted permanently. This cannot be undone."), action: t("Delete permanently"), danger: true }
+        : action === "stop" ? { title: t("Stop {0}?", c.name), body: c.image, action: t("Stop"), danger: true } : undefined);
 
   if (d.containers.length === 0)
-    return <div className="empty"><p>Bu sunucuda hiç kapsayıcı yok. Bir imajdan başlatabilirsin.</p><button className="btn" onClick={() => d.go("images")}>İmajlara git</button></div>;
+    return <div className="empty"><p>{t("This server has no containers. You can start one from an image.")}</p><button className="btn" onClick={() => d.go("images")}>{t("Go to images")}</button></div>;
   return (
     <div className="split">
       <div className="split-list">
         <div className="toolbar">
-          <input className="search" type="search" placeholder="Ad, imaj ya da proje" aria-label="Kapsayıcılarda ara" value={filter} onChange={(e) => setFilter(e.target.value)} />
+          <input className="search" type="search" placeholder={t("Name, image or project")} aria-label={t("Search containers")} value={filter} onChange={(e) => setFilter(e.target.value)} />
         </div>
         <div className="rows">
-          {shown.length === 0 && <p className="empty">Eşleşen kapsayıcı yok.</p>}
+          {shown.length === 0 && <p className="empty">{t("No matching containers.")}</p>}
           {shown.map((c, i) => {
             const l = c.state === "running" ? loads.get(c.id) : undefined;
             return (
@@ -59,21 +60,21 @@ export function Containers() {
             <p><button className="link" onClick={() => d.go("images", current.imageId)}>{current.image}</button></p>
             <p className="tags">
               <span><i className={`state ${dot(current.state)}`} /> {current.status}</span>
-              {load && <span>İşlemci {load.cpu}</span>}
-              {load && <span>Bellek {load.mem}</span>}
+              {load && <span>{t("CPU {0}", load.cpu)}</span>}
+              {load && <span>{t("Memory {0}", load.mem)}</span>}
               {current.ports && <span>{current.ports}</span>}
             </p>
             <div className="actions">
               {current.state === "running" ? (
                 <>
-                  <button className="btn" onClick={() => desk.open("terminal", { command: sh.containerShell(current.name, d.admin && !desk.info.root), title: current.name })}><SquareTerminal size={15} /> İçine gir</button>
-                  <button className="btn" disabled={d.busy} onClick={() => act(current, "restart")}><RotateCw size={15} /> Yeniden başlat</button>
-                  <button className="btn" disabled={d.busy} onClick={() => act(current, "stop")}><Square size={14} /> Durdur</button>
+                  <button className="btn" onClick={() => desk.open("terminal", { command: sh.containerShell(current.name, d.admin && !desk.info.root), title: current.name })}><SquareTerminal size={15} /> {t("Open shell")}</button>
+                  <button className="btn" disabled={d.busy} onClick={() => act(current, "restart")}><RotateCw size={15} /> {t("Restart")}</button>
+                  <button className="btn" disabled={d.busy} onClick={() => act(current, "stop")}><Square size={14} /> {t("Stop")}</button>
                 </>
               ) : (
                 <>
-                  <button className="btn primary" disabled={d.busy} onClick={() => act(current, "start")}><Play size={15} /> Başlat</button>
-                  <button className="btn" disabled={d.busy} onClick={() => act(current, "rm")}><Trash2 size={15} /> Sil</button>
+                  <button className="btn primary" disabled={d.busy} onClick={() => act(current, "start")}><Play size={15} /> {t("Start")}</button>
+                  <button className="btn" disabled={d.busy} onClick={() => act(current, "rm")}><Trash2 size={15} /> {t("Delete")}</button>
                 </>
               )}
             </div>
@@ -81,7 +82,7 @@ export function Containers() {
           <LogView key={current.id} command={sh.containerLogs(current.name)} sudo={d.admin} version={d.version} />
         </div>
       ) : (
-        <p className="empty split-detail">Kayıtlarını görmek ve yönetmek için bir kapsayıcı seç.</p>
+        <p className="empty split-detail">{t("Select a container to see its logs and manage it.")}</p>
       )}
     </div>
   );

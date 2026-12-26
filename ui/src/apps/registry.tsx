@@ -13,6 +13,7 @@ import { Monitor } from "./Monitor";
 import { Packages } from "./Packages";
 import { Services } from "./Services";
 import { Updates } from "./Updates";
+import { t } from "../i18n";
 
 const Terminal = lazy(() => import("./Terminal"));
 const Editor = lazy(() => import("./Editor"));
@@ -34,16 +35,16 @@ export interface AppDef<A extends AppId> {
 const none = () => ({}) as never;
 
 export const APPS: { [A in AppId]: AppDef<A> } = {
-  files: { name: "Dosyalar", icon: Folder, size: [880, 560], view: Files, title: () => "Dosyalar", pinned: true },
-  terminal: { name: "Terminal", icon: SquareTerminal, size: [820, 500], view: Terminal, title: (p) => p.title ?? "Terminal", pinned: true },
-  monitor: { name: "Sistem", icon: Activity, size: [900, 620], view: Monitor, title: () => "Sistem", only: () => "", pinned: true },
-  services: { name: "Servisler", icon: ListTree, size: [960, 600], view: Services, title: () => "Servisler", only: () => "", pinned: true, needs: "systemctl" },
-  updates: { name: "Güncellemeler", icon: ArrowUpCircle, size: [820, 620], view: Updates, title: () => "Güncellemeler", only: () => "", pinned: true, needs: "apt-get" },
-  packages: { name: "Paketler", icon: Boxes, size: [860, 580], view: Packages, title: () => "Paketler", only: () => "", pinned: true, needs: "apt-get" },
+  files: { name: t("Files"), icon: Folder, size: [880, 560], view: Files, title: () => t("Files"), pinned: true },
+  terminal: { name: t("Terminal"), icon: SquareTerminal, size: [820, 500], view: Terminal, title: (p) => p.title ?? t("Terminal"), pinned: true },
+  monitor: { name: t("System"), icon: Activity, size: [900, 620], view: Monitor, title: () => t("System"), only: () => "", pinned: true },
+  services: { name: t("Services"), icon: ListTree, size: [960, 600], view: Services, title: () => t("Services"), only: () => "", pinned: true, needs: "systemctl" },
+  updates: { name: t("Updates"), icon: ArrowUpCircle, size: [820, 620], view: Updates, title: () => t("Updates"), only: () => "", pinned: true, needs: "apt-get" },
+  packages: { name: t("Packages"), icon: Boxes, size: [860, 580], view: Packages, title: () => t("Packages"), only: () => "", pinned: true, needs: "apt-get" },
   docker: { name: "Docker", icon: Container, size: [1020, 620], view: Docker, title: () => "Docker", only: () => "", pinned: true, needs: "docker" },
-  log: { name: "Komut günlüğü", icon: ScrollText, size: [820, 520], view: Log, title: () => "Komut günlüğü", only: () => "", pinned: true },
-  editor: { name: "Düzenleyici", icon: FileText, size: [860, 600], view: Editor, title: (p) => basename(p.path), only: (p) => p.path },
-  image: { name: "Resim", icon: Image, size: [760, 560], view: ImageView, title: (p) => basename(p.path), only: (p) => p.path },
+  log: { name: t("Command log"), icon: ScrollText, size: [820, 520], view: Log, title: () => t("Command log"), only: () => "", pinned: true },
+  editor: { name: t("Editor"), icon: FileText, size: [860, 600], view: Editor, title: (p) => basename(p.path), only: (p) => p.path },
+  image: { name: t("Image"), icon: Image, size: [760, 560], view: ImageView, title: (p) => basename(p.path), only: (p) => p.path },
 };
 
 export const EMPTY_PROPS: { [A in AppId]: () => AppProps[A] } = {

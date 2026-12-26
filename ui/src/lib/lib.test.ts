@@ -1,8 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import * as p from "./parse";
 import * as sh from "./shell";
 import { bytes, duration, matches } from "./format";
 import { active, emptyWm, frame, wm, type WmState } from "./wm";
+
+// Dil modül yüklenirken seçilir; hoisted, içe aktarmalardan önce çalışır.
+vi.hoisted(() => vi.stubGlobal("navigator", { languages: ["tr-TR"] }));
 
 const S = `${sh.SECTION}\n`;
 

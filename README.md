@@ -23,9 +23,7 @@ and TerDesk turns its output into a window.
 **You always see the command.** The strip at the bottom of each window shows what produced the view. Click it to read
 the full command, copy it, or send it to the terminal. It is a GUI you can learn the command line from.
 
-> [!NOTE]
-> The interface is currently in **Turkish only**. An English interface is the most wanted contribution:
-> [see the issue](https://github.com/mustafawiped/terdesk/issues/1).
+The interface is in English and Turkish. It follows your Windows language, and you can change it on the connection screen.
 
 ## What you get
 
@@ -59,7 +57,7 @@ The files are not code-signed, so SmartScreen may warn you: choose **More info â
 [GitHub Actions](.github/workflows/release.yml) from this repository, and you can check that yourself:
 
 ```
-gh attestation verify TerDesk_0.1.0_x64-setup.exe --repo mustafawiped/terdesk
+gh attestation verify TerDesk_0.2.0_x64-setup.exe --repo mustafawiped/terdesk
 ```
 
 ## Security
@@ -75,7 +73,7 @@ Deleted files do not go to a trash folder. To report a vulnerability, see [SECUR
 
 ## Not there yet
 
-An English interface, macOS and Linux builds, jump hosts (ProxyJump), two-factor login, folder upload and saved passwords.
+macOS and Linux builds, jump hosts (ProxyJump), two-factor login, folder upload and saved passwords.
 The editor does not open files over 2 MB or files that are not UTF-8.
 
 ## Build it

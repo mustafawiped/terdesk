@@ -198,7 +198,7 @@ fn known_hosts_file() -> Result<PathBuf> {
     }
     std::env::home_dir()
         .map(|h| h.join(".ssh").join("known_hosts"))
-        .ok_or_else(|| AppError::other("Kullanıcı klasörü bulunamadı"))
+        .ok_or_else(|| AppError::other("Could not find the user folder"))
 }
 
 /// OpenSSH adları küçük harfle kaydeder; IPv6 adresi köşeli ayraçla da yazılabilir.
@@ -207,7 +207,7 @@ fn host_name(typed: &str) -> String {
 }
 
 fn recorded_keys(host: &str, port: u16, file: &Path) -> Result<Vec<(usize, PublicKey)>> {
-    let bad = |e: String| AppError::other(format!("known_hosts okunamadı ({}): {e}", file.display()));
+    let bad = |e: String| AppError::other(format!("Could not read known_hosts ({}): {e}", file.display()));
     // russh açılamayan dosyayı boş sayıyor; o zaman tanınan sunucu "ilk kez görülüyor" olurdu.
     match std::fs::File::open(file) {
         Ok(_) => known_host_keys_path(host, port, file).map_err(|e| bad(e.to_string())),
@@ -238,13 +238,13 @@ impl Client {
     fn judge(&self, presented: &PublicKeyOrCertificate) -> Result<()> {
         let PublicKeyOrCertificate::PublicKey { key, .. } = presented else {
             return Err(AppError::other(
-                "Sunucu kendini sertifikayla tanıtıyor. TerDesk şimdilik yalnızca düz anahtarları doğrulayabiliyor.",
+                "The server identifies itself with a certificate. TerDesk can only verify plain keys for now.",
             ));
         };
         let file = &self.known;
         let fingerprint = key.fingerprint(HashAlg::Sha256).to_string();
         if is_revoked(key, file) {
-            return Err(AppError::other("Bu sunucu anahtarı known_hosts içinde geçersiz (@revoked) diye işaretli."));
+            return Err(AppError::other("This server key is marked as revoked (@revoked) in known_hosts."));
         }
         let recorded = recorded_keys(&self.host, self.port, file)?;
         if recorded.iter().any(|(_, k)| k.key_data() == key.key_data()) {
@@ -297,7 +297,7 @@ fn notifier(app: &AppHandle, id: u64) -> OnClose {
 /// Adın bütün adreslerini sırayla dener. Yanıt vermeyen bir adres (çoğu zaman çalışmayan IPv6)
 /// bütün süreyi yiyip çalışan adrese sıra gelmesini engellemez.
 async fn dial(addresses: Vec<SocketAddr>) -> Result<TcpStream> {
-    let mut last = AppError::Network { message: "Bu ad hiçbir adrese karşılık gelmiyor.".into() };
+    let mut last = AppError::Network { message: "This name does not resolve to any address.".into() };
     let count = addresses.len();
     for (i, address) in addresses.into_iter().enumerate() {
         let limit = if i + 1 == count { CONNECT_TIMEOUT } else { ADDRESS_TIMEOUT };
@@ -347,7 +347,7 @@ async fn open(p: &ConnectParams, known: PathBuf, closed: OnClose) -> Result<Link
                 .unwrap_or(match e {
                     // Kendiliğinden yeniden denenmez: OpenSSH reddettiği her denemede bekleme süresini uzatır.
                     AppError::Disconnected => AppError::Network {
-                        message: "Sunucu girişten önce bağlantıyı kapattı. Çok sayıda hatalı deneme ya da aynı anda çok bağlantı yüzünden olabilir; bir dakika bekleyip yeniden dene.".into(),
+                        message: "The server closed the connection before sign-in. Too many failed attempts or too many connections at once can cause this; wait a minute and try again.".into(),
                     },
                     e => e,
                 }));
@@ -382,11 +382,11 @@ async fn authenticate(handle: &mut Handle<Client>, p: &ConnectParams) -> Result<
                 Err(russh::keys::Error::KeyIsEncrypted) => return Err(AppError::PassphraseNeeded),
                 Err(e) if pass.is_some() => {
                     return Err(AppError::Auth {
-                        message: format!("Anahtar açılamadı, anahtar parolası yanlış olabilir ({e})"),
+                        message: format!("Could not open the key, the passphrase may be wrong ({e})"),
                     });
                 }
                 Err(e) => {
-                    return Err(AppError::Auth { message: format!("Anahtar dosyası okunamadı: {e}") });
+                    return Err(AppError::Auth { message: format!("Could not read the key file: {e}") });
                 }
             };
             let hash = handle.best_supported_rsa_hash().await?.flatten();
@@ -401,7 +401,7 @@ async fn authenticate(handle: &mut Handle<Client>, p: &ConnectParams) -> Result<
 
 fn second_step() -> AppError {
     AppError::Auth {
-        message: "Sunucu ikinci bir doğrulama adımı istiyor. TerDesk bunu henüz desteklemiyor.".into(),
+        message: "The server asks for a second verification step. TerDesk does not support this yet.".into(),
     }
 }
 
@@ -437,10 +437,11 @@ fn describe(result: AuthResult) -> Result<()> {
             let methods: Vec<String> =
                 remaining_methods.iter().map(|m| <&str>::from(m).to_string()).collect();
             Err(AppError::Auth {
-                message: format!(
-                    "Sunucu girişi reddetti. Kabul ettiği yöntemler: {}",
-                    if methods.is_empty() { "bildirilmedi".into() } else { methods.join(", ") }
-                ),
+                message: if methods.is_empty() {
+                    "The server refused the sign-in and did not say which methods it accepts.".into()
+                } else {
+                    format!("The server refused the sign-in. Methods it accepts: {}", methods.join(", "))
+                },
             })
         }
     }
@@ -452,17 +453,17 @@ async fn authenticate_with_agent(handle: &mut Handle<Client>, user: &str) -> Res
     #[cfg(not(windows))]
     let agent = AgentClient::connect_env().await;
     let mut agent = agent.map_err(|_| AppError::Auth {
-        message: "SSH agent çalışmıyor. Windows hizmetlerinden \"OpenSSH Authentication Agent\" hizmetini başlat."
+        message: "The SSH agent is not running. Start the \"OpenSSH Authentication Agent\" service in Windows Services."
             .into(),
     })?;
     let ids = agent.request_identities().await.map_err(AppError::other)?;
     if ids.is_empty() {
         return Err(AppError::Auth {
-            message: "SSH agent içinde anahtar yok. Anahtarı ssh-add ile ekle.".into(),
+            message: "There are no keys in the SSH agent. Add your key with ssh-add.".into(),
         });
     }
     let hash = handle.best_supported_rsa_hash().await?.flatten();
-    let mut last = Err(AppError::Auth { message: "Agent içindeki anahtarlar kabul edilmedi.".into() });
+    let mut last = Err(AppError::Auth { message: "The keys in the agent were not accepted.".into() });
     for identity in ids {
         let key = identity.public_key().into_owned();
         let hash = if key.algorithm().is_rsa() { hash } else { None };
@@ -691,7 +692,7 @@ async fn run(
                     match &mut sink {
                         Sink::Memory(out) => {
                             if out.len() + data.len() + preamble.held.len() > MAX_OUTPUT {
-                                return Err(AppError::other("Komutun çıktısı çok büyük (32 MB üstü)."));
+                                return Err(AppError::other("The command's output is too large (over 32 MB)."));
                             }
                             out.extend_from_slice(&data);
                         }
@@ -707,7 +708,7 @@ async fn run(
                 ChannelMsg::ExitStatus { exit_status } => code = Some(exit_status),
                 ChannelMsg::ExitSignal { .. } => code = Some(128),
                 ChannelMsg::Failure => {
-                    return Err(AppError::other("Sunucu komut çalıştırmaya izin vermiyor."));
+                    return Err(AppError::other("The server does not allow running commands."));
                 }
                 _ => {}
             }
@@ -721,7 +722,7 @@ async fn run(
                 }
                 tokio::time::sleep(Duration::from_millis(50)).await;
             }
-            return Err(AppError::other("Komut sunucuda sonuç vermeden kesildi."));
+            return Err(AppError::other("The command was cut off on the server without a result."));
         };
         // İşaret hiç gelmediyse komut da çalışmamıştır (nologin gibi); yazılan, nedenini söyler.
         if let (Sink::Memory(out), false) = (&mut sink, preamble.over) {
@@ -863,7 +864,7 @@ pub async fn sudo_unlock(state: State<'_, Sessions>, session: u64, password: Str
             *s.sudo.lock().await = Sudo::Password(password);
             Ok(())
         }
-        127 => Err(AppError::other("Bu sunucuda sudo kurulu değil.")),
+        127 => Err(AppError::other("sudo is not installed on this server.")),
         _ => Err(AppError::SudoWrong),
     }
 }
@@ -932,7 +933,7 @@ fn check(done: &Finished) -> Result<()> {
     }
     let text = String::from_utf8_lossy(&done.stderr).trim().to_string();
     Err(AppError::other(if text.is_empty() {
-        format!("Komut {} koduyla bitti.", done.code)
+        format!("The command ended with code {}.", done.code)
     } else {
         text
     }))
@@ -1061,7 +1062,7 @@ async fn start_pty(
     command: Option<String>,
 ) -> Result<(russh::Channel<client::Msg>, OwnedSemaphorePermit)> {
     let slot = s.pty_slots.clone().try_acquire_owned().map_err(|_| {
-        AppError::other(format!("Aynı anda en çok {PTY_SLOTS} terminal açılabilir. Birini kapatıp dene."))
+        AppError::other(format!("At most {PTY_SLOTS} terminals can be open at once. Close one and try again."))
     })?;
     let link = s.link.read().await.clone();
     let start = async {

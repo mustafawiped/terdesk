@@ -3,20 +3,21 @@ import { indentWithTab } from "@codemirror/commands";
 import { HighlightStyle, StreamLanguage, syntaxHighlighting, type StreamParser } from "@codemirror/language";
 import { EditorState, type Text } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
-import { tags as t } from "@lezer/highlight";
+import { tags } from "@lezer/highlight";
 import { Save, ShieldCheck } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { must, useBusy, useDesk, useWin, type AppProps } from "../desk";
 import { explain, isCancelled, isDenied } from "../ipc";
 import { basename, EXIT, readFile, saveFile } from "../lib/shell";
+import { t } from "../i18n";
 
 const colors = HighlightStyle.define([
-  { tag: [t.keyword, t.operatorKeyword, t.modifier, t.tagName], color: "var(--syn-key)" },
-  { tag: [t.string, t.special(t.string), t.regexp], color: "var(--syn-str)" },
-  { tag: [t.number, t.bool, t.atom, t.null], color: "var(--syn-num)" },
-  { tag: t.comment, color: "var(--muted)" },
-  { tag: [t.propertyName, t.attributeName, t.definition(t.variableName), t.standard(t.variableName), t.heading], color: "var(--syn-name)" },
-  { tag: t.invalid, color: "var(--danger)" },
+  { tag: [tags.keyword, tags.operatorKeyword, tags.modifier, tags.tagName], color: "var(--syn-key)" },
+  { tag: [tags.string, tags.special(tags.string), tags.regexp], color: "var(--syn-str)" },
+  { tag: [tags.number, tags.bool, tags.atom, tags.null], color: "var(--syn-num)" },
+  { tag: tags.comment, color: "var(--muted)" },
+  { tag: [tags.propertyName, tags.attributeName, tags.definition(tags.variableName), tags.standard(tags.variableName), tags.heading], color: "var(--syn-name)" },
+  { tag: tags.invalid, color: "var(--danger)" },
 ]);
 
 type Loader = () => Promise<StreamParser<unknown>>;
@@ -63,13 +64,13 @@ export default function Editor({ path, sudo }: AppProps["editor"]) {
     setState("loading");
     try {
       const r = await win.run(readFile(path), { sudo: asAdmin });
-      if (r.code === EXIT.tooBig) return setState({ problem: "Bu dosya 2 MB'tan büyük, düzenleyicide açılmıyor. İndirebilir ya da terminalde less ile okuyabilirsin." });
-      if (r.code === EXIT.notFile) return setState({ problem: "Bu sıradan bir dosya değil, düzenlenemez." });
+      if (r.code === EXIT.tooBig) return setState({ problem: t("This file is over 2 MB, so the editor does not open it. You can download it or read it with less in the terminal.") });
+      if (r.code === EXIT.notFile) return setState({ problem: t("This is not a regular file, so it cannot be edited.") });
       if (r.code !== 0) return setState({ problem: explain({ kind: "other", message: r.stderr }), denied: isDenied(r.stderr) });
       const [time, canWrite] = r.stdout.split("\n", 2) as [string, string];
       const text = r.stdout.slice(time.length + canWrite.length + 2);
       if (r.lossy || text.includes("\0"))
-        return setState({ problem: "Bu dosya UTF-8 metin değil. Bozulmasın diye düzenleyicide açılmıyor." });
+        return setState({ problem: t("This file is not UTF-8 text. The editor does not open it, to avoid damaging it.") });
       mtime.current = time;
       setWritable(canWrite === "1");
       // Satır sonları olduğu gibi korunur: tamamı CRLF ise CRLF yazılır, karışıksa \r karakterine dokunulmaz.
@@ -120,18 +121,18 @@ export default function Editor({ path, sudo }: AppProps["editor"]) {
           const r = await win.run(saveFile(path, size, expected), { sudo: asAdmin, stdin: text, timeout: 120 });
           if (r.code === EXIT.changed) {
             const ok = await desk.confirm({
-              title: "Dosya sunucuda değişmiş",
-              body: "Sen düzenlerken başka biri ya da bir program bu dosyayı değiştirdi. Üzerine yazarsan onun değişikliği kaybolur.",
-              action: "Üzerine yaz", danger: true,
+              title: t("The file changed on the server"),
+              body: t("Someone else or a program changed this file while you were editing. If you overwrite it, their change is lost."),
+              action: t("Overwrite"), danger: true,
             });
             if (!ok) return false;
             expected = null;
             continue;
           }
-          if (r.code === EXIT.short) throw new Error("Dosya sunucuya eksik ulaştı, eski hali korundu. Yeniden dene.");
+          if (r.code === EXIT.short) throw new Error(t("The file did not reach the server in full, so the old version was kept. Try again."));
           if (r.code !== 0 && isDenied(r.stderr) && !asAdmin) {
             const ok = await desk.confirm({
-              title: `${basename(path)} için yetkin yok`, body: "Bu dosyayı yalnızca yönetici değiştirebilir.", action: "Yönetici olarak kaydet",
+              title: t("You do not have permission for {0}", basename(path)), body: t("Only an administrator can change this file."), action: t("Save as administrator"),
             });
             if (!ok) return false;
             asAdmin = true;
@@ -145,10 +146,10 @@ export default function Editor({ path, sudo }: AppProps["editor"]) {
         saved.current = doc;
         setWritable(true);
         setDirty(!view.current!.state.doc.eq(doc));
-        desk.toast(`${basename(path)} kaydedildi`);
+        desk.toast(t("{0} saved", basename(path)));
         return true;
       } catch (e) {
-        if (!isCancelled(e)) desk.toast(`Kaydedilemedi: ${explain(e)}`, "error");
+        if (!isCancelled(e)) desk.toast(t("Could not save: {0}", explain(e)), "error");
         return false;
       }
     });
@@ -159,7 +160,7 @@ export default function Editor({ path, sudo }: AppProps["editor"]) {
     win.setTitle(`${dirty ? "● " : ""}${basename(path)}`);
     win.setGuard(
       dirty
-        ? () => desk.confirm({ title: `${basename(path)} kaydedilmedi`, body: "Kapatırsan son değişikliklerin kaybolur.", action: "Kaydetmeden kapat", danger: true })
+        ? () => desk.confirm({ title: t("{0} is not saved", basename(path)), body: t("If you close it, your latest changes are lost."), action: t("Close without saving"), danger: true })
         : null,
     );
   }, [win, desk, dirty, path]);
@@ -168,16 +169,16 @@ export default function Editor({ path, sudo }: AppProps["editor"]) {
     <div className="editor">
       <div className="toolbar">
         <span className="path selectable">{path}</span>
-        {state === "ready" && !writable && !admin && <span className="muted">Salt okunur, kaydederken yönetici yetkisi istenir</span>}
-        <button className="btn primary" disabled={!dirty || busy} onClick={() => void save.current()}><Save size={15} /> {busy ? "Kaydediliyor…" : "Kaydet"}</button>
+        {state === "ready" && !writable && !admin && <span className="muted">{t("Read-only: saving asks for administrator rights")}</span>}
+        <button className="btn primary" disabled={!dirty || busy} onClick={() => void save.current()}><Save size={15} /> {busy ? t("Saving…") : t("Save")}</button>
       </div>
       {typeof state === "object" && (
         <div className="empty">
           <p>{state.problem}</p>
-          {state.denied && <button className="btn" onClick={() => { setAdmin(true); void load(true); }}><ShieldCheck size={16} /> Yönetici olarak aç</button>}
+          {state.denied && <button className="btn" onClick={() => { setAdmin(true); void load(true); }}><ShieldCheck size={16} /> {t("Open as administrator")}</button>}
         </div>
       )}
-      {state === "loading" && <p className="empty">Dosya okunuyor…</p>}
+      {state === "loading" && <p className="empty">{t("Reading file…")}</p>}
       <div ref={host} className="cm-host" hidden={state !== "ready"} />
     </div>
   );

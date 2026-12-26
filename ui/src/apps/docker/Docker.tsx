@@ -9,9 +9,10 @@ import { Containers } from "./Containers";
 import { Images } from "./Images";
 import { DockerContext, type DockerApi, type DockerTab } from "./shared";
 import { Cleanup, Networks, Volumes } from "./Storage";
+import { t } from "../../i18n";
 
 const TABS: [DockerTab, string][] = [
-  ["containers", "Kapsayıcılar"], ["images", "İmajlar"], ["volumes", "Birimler"], ["networks", "Ağlar"], ["cleanup", "Temizlik"],
+  ["containers", t("Containers")], ["images", t("Images")], ["volumes", t("Volumes")], ["networks", t("Networks")], ["cleanup", t("Cleanup")],
 ];
 
 export function Docker() {
@@ -30,7 +31,7 @@ export function Docker() {
       const r = await win.run(sh.containers(), { sudo: admin, background });
       if (r.code !== 0) {
         const denied = isDenied(r.stderr);
-        return setProblem({ denied, text: denied ? "Docker'ı kullanma yetkin yok." : /cannot connect|failed to connect|is the docker daemon running/i.test(r.stderr) ? "Docker çalışmıyor. Servisler penceresinden docker servisini başlat." : explain({ kind: "other", message: r.stderr }) });
+        return setProblem({ denied, text: denied ? t("You do not have permission to use Docker.") : /cannot connect|failed to connect|is the docker daemon running/i.test(r.stderr) ? t("Docker is not running. Start the docker service in the Services window.") : explain({ kind: "other", message: r.stderr }) });
       }
       setProblem(null);
       setContainers(parseContainers(r.stdout).sort((a, b) => byName(a.project, b.project) || byName(a.name, b.name)));
@@ -80,11 +81,11 @@ export function Docker() {
   if (problem)
     return (
       <div className="empty"><p>{problem.text}</p>
-        {problem.denied && !admin ? <button className="btn" onClick={() => setAdmin(true)}><ShieldCheck size={16} /> Yönetici olarak aç</button>
-          : <button className="btn" onClick={() => void load()}>Yeniden dene</button>}
+        {problem.denied && !admin ? <button className="btn" onClick={() => setAdmin(true)}><ShieldCheck size={16} /> {t("Open as administrator")}</button>
+          : <button className="btn" onClick={() => void load()}>{t("Try again")}</button>}
       </div>
     );
-  if (!containers) return <p className="empty">Docker okunuyor…</p>;
+  if (!containers) return <p className="empty">{t("Reading Docker…")}</p>;
   const running = containers.filter((c) => c.state === "running").length;
   return (
     <DockerContext.Provider value={api}>
@@ -95,7 +96,7 @@ export function Docker() {
               <button key={id} role="tab" aria-selected={tab === id} onClick={() => api.go(id)}>{text}</button>
             ))}
           </div>
-          <small className="summary">{containers.length ? `${running} çalışan, ${containers.length - running} kapalı kapsayıcı` : "Hiç kapsayıcı yok"}</small>
+          <small className="summary">{containers.length ? t("{0} running, {1} stopped", running, containers.length - running) : t("No containers")}</small>
         </div>
         <div className="docker-body">
           {tab === "containers" && <Containers />}

@@ -5,6 +5,7 @@ import { explain } from "../ipc";
 import { byName, bytes, matches } from "../lib/format";
 import { parseInstalled, parseSearch, type Package } from "../lib/parse";
 import * as sh from "../lib/shell";
+import { t } from "../i18n";
 
 type Tab = "installed" | "search";
 
@@ -54,38 +55,38 @@ export function Packages() {
     [installed, filter],
   );
 
-  const install = (p: Package) => sh.isPackage(p.name) && inTerminal(sh.aptInstall(root, p.name), `${p.name} kuruluyor`);
-  const remove = (p: Package) => sh.isPackage(p.name) && inTerminal(sh.aptRemove(root, p.name), `${p.name} kaldırılıyor`);
+  const install = (p: Package) => sh.isPackage(p.name) && inTerminal(sh.aptInstall(root, p.name), t("Installing {0}", p.name));
+  const remove = (p: Package) => sh.isPackage(p.name) && inTerminal(sh.aptRemove(root, p.name), t("Removing {0}", p.name));
 
   return (
     <div className="packages">
       <div className="toolbar">
         <div className="tabs" role="tablist">
-          {([["installed", "Kurulu"], ["search", "Yeni paket"]] as const).map(([id, text]) => (
+          {([["installed", t("Installed")], ["search", t("New package")]] as const).map(([id, text]) => (
             <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>{text}</button>
           ))}
         </div>
-        {tab === "installed" && <input className="search" type="search" placeholder="Kurulu paketlerde ara" aria-label="Kurulu paketlerde ara" value={filter} onChange={(e) => setFilter(e.target.value)} />}
+        {tab === "installed" && <input className="search" type="search" placeholder={t("Search installed packages")} aria-label={t("Search installed packages")} value={filter} onChange={(e) => setFilter(e.target.value)} />}
         {tab === "search" && (
           <form onSubmit={search} className="with-btn">
-            <input autoFocus className="search" type="search" placeholder="Örneğin nginx" aria-label="Paket ara" value={term} onChange={(e) => setTerm(e.target.value)} />
-            <button className="btn">Ara</button>
+            <input autoFocus className="search" type="search" placeholder={t("For example nginx")} aria-label={t("Search packages")} value={term} onChange={(e) => setTerm(e.target.value)} />
+            <button className="btn">{t("Search")}</button>
           </form>
         )}
       </div>
       {problem ? <div className="empty"><p>{problem}</p></div> : (
         <div className="rows">
-          {tab === "installed" && (installed === null ? <p className="empty">Paketler okunuyor…</p>
-            : shownInstalled.length === 0 ? <p className="empty">Eşleşen paket yok.</p>
+          {tab === "installed" && (installed === null ? <p className="empty">{t("Reading packages…")}</p>
+            : shownInstalled.length === 0 ? <p className="empty">{t("No matching packages.")}</p>
             : shownInstalled.map((p) => (
               <div key={p.name} className="item"><span><b>{p.name}</b><small>{p.summary}</small></span><small>{bytes(p.size)}</small>
-                <button className="icon-btn" title={`${p.name} paketini kaldır`} aria-label={`${p.name} paketini kaldır`} onClick={() => remove(p)}><Trash2 size={15} /></button></div>
+                <button className="icon-btn" title={t("Remove package {0}", p.name)} aria-label={t("Remove package {0}", p.name)} onClick={() => remove(p)}><Trash2 size={15} /></button></div>
             )))}
-          {tab === "search" && (found === null ? <p className="empty">Kurmak istediğin programı ara.</p>
-            : found.length === 0 ? <p className="empty">Sonuç yok. Paket listesi hiç indirilmemişse önce Güncellemeler penceresinden denetle.</p>
+          {tab === "search" && (found === null ? <p className="empty">{t("Search for the program you want to install.")}</p>
+            : found.length === 0 ? <p className="empty">{t("No results. If the package list was never downloaded, check for updates in the Updates window first.")}</p>
             : found.map((p) => (
               <div key={p.name} className="item"><span><b>{p.name}</b><small>{p.summary}</small></span>
-                {have.has(p.name) ? <small>Kurulu</small> : <button className="btn" onClick={() => install(p)}><Download size={15} /> Kur</button>}</div>
+                {have.has(p.name) ? <small>{t("Installed")}</small> : <button className="btn" onClick={() => install(p)}><Download size={15} /> {t("Install")}</button>}</div>
             )))}
         </div>
       )}

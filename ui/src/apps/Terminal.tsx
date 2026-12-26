@@ -3,6 +3,7 @@ import { Terminal as XTerm } from "@xterm/xterm";
 import { useEffect, useRef, useState } from "react";
 import { useDesk, useWin, useWinActive, type AppProps } from "../desk";
 import { api, explain } from "../ipc";
+import { t } from "../i18n";
 
 export default function Terminal({ command, typed, onExit }: AppProps["terminal"]) {
   const desk = useDesk();
@@ -46,7 +47,7 @@ export default function Terminal({ command, typed, onExit }: AppProps["terminal"
     const finish = (code: number | null) => {
       if (gone) return;
       over = true;
-      const text = code === null ? "Bağlantı kapandı." : command ? (code === 0 ? "Tamamlandı." : `Komut ${code} koduyla bitti.`) : "Oturum kapandı.";
+      const text = code === null ? t("Connection closed.") : command ? (code === 0 ? t("Done.") : t("The command ended with code {0}.", code)) : t("Session closed.");
       x.write(`\r\n\x1b[90m${text}\x1b[0m\r\n`);
       x.options.cursorBlink = false;
       win.setGuard(null);
@@ -80,7 +81,7 @@ export default function Terminal({ command, typed, onExit }: AppProps["terminal"
           ack();
           if (!first && typed) type(id);
           if (command)
-            win.setGuard(() => desk.confirm({ title: "Komut hâlâ çalışıyor", body: "Pencereyi kapatırsan komut yarıda kesilir.", command, action: "Yine de kapat", danger: true }));
+            win.setGuard(() => desk.confirm({ title: t("The command is still running"), body: t("Closing the window interrupts the command."), command, action: t("Close anyway"), danger: true }));
         },
         (e) => {
           x.write(`\x1b[91m${explain(e)}\x1b[0m\r\n`);
@@ -93,7 +94,7 @@ export default function Terminal({ command, typed, onExit }: AppProps["terminal"
       if (wrote) return;
       wrote = true;
       // Satır sonu içeren metin yazılırken kendiliğinden çalışırdı; o yüzden yazılmaz.
-      if (/[\x00-\x1f\x7f]/.test(typed!)) desk.toast("Bu komut birden çok satır olduğu için terminale yazılmadı. Kopyalayıp yapıştırabilirsin.", "error");
+      if (/[\x00-\x1f\x7f]/.test(typed!)) desk.toast(t("This command has several lines, so it was not typed into the terminal. You can copy and paste it."), "error");
       else void api.ptyWrite(id, typed!);
     };
 
@@ -118,7 +119,7 @@ export default function Terminal({ command, typed, onExit }: AppProps["terminal"
   return (
     <div className="terminal">
       <div ref={host} className="xterm-host" />
-      {ended && !command && <button className="btn primary" onClick={() => { setEnded(false); setRun(run + 1); }}>Yeni oturum aç</button>}
+      {ended && !command && <button className="btn primary" onClick={() => { setEnded(false); setRun(run + 1); }}>{t("Start new session")}</button>}
     </div>
   );
 }

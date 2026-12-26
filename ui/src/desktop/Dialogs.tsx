@@ -2,6 +2,7 @@ import { ShieldCheck } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { AskOptions, ConfirmOptions } from "../desk";
 import { explain } from "../ipc";
+import { t } from "../i18n";
 
 export type DialogRequest = { id: string } & (
   | { kind: "confirm"; o: ConfirmOptions; done(ok: boolean): void }
@@ -26,7 +27,7 @@ function Box(p: { title: string; onCancel(): void; onSubmit(): void; children: R
         <h2>{p.title}</h2>
         {p.children}
         <footer>
-          <button type="button" className="btn" onClick={p.onCancel}>Vazgeç</button>
+          <button type="button" className="btn" onClick={p.onCancel}>{t("Cancel")}</button>
           {p.actions}
         </footer>
       </form>
@@ -37,6 +38,8 @@ function Box(p: { title: string; onCancel(): void; onSubmit(): void; children: R
 function Confirm({ o, done }: Extract<DialogRequest, { kind: "confirm" }>) {
   const [typed, setTyped] = useState("");
   const locked = o.typed !== undefined && typed !== o.typed;
+  // Yazılacak ad kalın görünsün diye cümle ondan bölünür.
+  const [before, after] = t("Type {0} to confirm", "\0").split("\0");
   return (
     <Box
       title={o.title} onCancel={() => done(false)} onSubmit={() => !locked && done(true)}
@@ -45,7 +48,7 @@ function Confirm({ o, done }: Extract<DialogRequest, { kind: "confirm" }>) {
       {o.body && <p>{o.body}</p>}
       {o.command && <pre className="command selectable"><b>{o.sudo ? "#" : "$"}</b> {o.sudo && "sudo "}{o.command}</pre>}
       {o.typed !== undefined && (
-        <label>Onaylamak için <b>{o.typed}</b> yaz
+        <label>{before}<b>{o.typed}</b>{after}
           <input autoFocus spellCheck={false} value={typed} onChange={(e) => setTyped(e.target.value)} />
         </label>
       )}
@@ -97,13 +100,13 @@ function Sudo({ user, submit, done }: Extract<DialogRequest, { kind: "sudo" }>) 
   };
   return (
     <Box
-      title="Yönetici yetkisi gerekiyor" onCancel={() => done(false)} onSubmit={() => void go()}
-      actions={<button className="btn primary" disabled={busy}><ShieldCheck size={16} /> {busy ? "Deneniyor…" : "Yetki ver"}</button>}
+      title={t("Administrator rights needed")} onCancel={() => done(false)} onSubmit={() => void go()}
+      actions={<button className="btn primary" disabled={busy}><ShieldCheck size={16} /> {busy ? t("Checking…") : t("Allow")}</button>}
     >
-      <label>{user} kullanıcısının sudo parolası
+      <label>{t("sudo password for {0}", user)}
         <input ref={input} autoFocus type="password" value={password} onChange={(e) => { setPassword(e.target.value); setError(""); }} />
       </label>
-      {error ? <p className="error" role="alert">{error}</p> : <p className="muted">Bağlantı kesilene kadar bellekte tutulur, diske yazılmaz.</p>}
+      {error ? <p className="error" role="alert">{error}</p> : <p className="muted">{t("Kept in memory until you disconnect, never written to disk.")}</p>}
     </Box>
   );
 }

@@ -4,6 +4,7 @@ import { APPS } from "../apps/registry";
 import { useDesk, WinActiveContext, WinContext, type AppId, type WinApi } from "../desk";
 import { frame, MIN_H, MIN_W, type Area, type Rect, type Snap, type Win, type WmAction } from "../lib/wm";
 import { ErrorBoundary } from "../ui";
+import { t } from "../i18n";
 
 export type Guard = () => Promise<boolean>;
 
@@ -127,20 +128,20 @@ export const WindowFrame = memo(function WindowFrame(props: {
           onDoubleClick={(e) => !(e.target as HTMLElement).closest("button") && toggleFull()}>
           <def.icon size={16} aria-hidden />
           <h2>{win.title}</h2>
-          {admin && <span className="admin-tag" title="Bu pencerenin komutları sudo ile çalışıyor">yönetici</span>}
+          {admin && <span className="admin-tag" title={t("This window's commands run with sudo")}>{t("administrator")}</span>}
           <span className="win-btns">
-            <button aria-label="Küçült" title="Küçült" onClick={() => dispatch({ type: "minimize", id: win.id })}><Minus size={15} /></button>
-            <button aria-label={win.snap ? "Eski boyut" : "Büyüt"} title={win.snap ? "Eski boyut" : "Büyüt"} onClick={toggleFull}>
+            <button aria-label={t("Minimize")} title={t("Minimize")} onClick={() => dispatch({ type: "minimize", id: win.id })}><Minus size={15} /></button>
+            <button aria-label={win.snap ? t("Restore") : t("Maximize")} title={win.snap ? t("Restore") : t("Maximize")} onClick={toggleFull}>
               {win.snap ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
             </button>
-            <button className="x" aria-label="Kapat" title="Kapat" onClick={() => onClose(win.id)}><X size={16} /></button>
+            <button className="x" aria-label={t("Close")} title={t("Close")} onClick={() => onClose(win.id)}><X size={16} /></button>
           </span>
         </header>
         <WinContext.Provider value={api}>
           <WinActiveContext.Provider value={active}>
             <div className="win-body">
               <ErrorBoundary>
-                <Suspense fallback={<p className="empty">Açılıyor…</p>}>
+                <Suspense fallback={<p className="empty">{t("Opening…")}</p>}>
                   <Body view={def.view as ComponentType<object>} appProps={(win.props ?? {}) as object} />
                 </Suspense>
               </ErrorBoundary>
@@ -166,7 +167,7 @@ function CommandStrip({ text, sudo }: { text: string; sudo: boolean }) {
   const runnable = sudo ? `sudo sh -c '${text.replaceAll("'", `'\\''`)}'` : text;
   return (
     <footer className={`strip ${open ? "open" : ""}`}>
-      <button className="strip-line" aria-expanded={open} title="Bu görüntüyü üreten komut" onClick={() => setOpen(!open)}>
+      <button className="strip-line" aria-expanded={open} title={t("The command behind this view")} onClick={() => setOpen(!open)}>
         <b>{sudo ? "#" : "$"}</b>
         <code>{full}</code>
         <ChevronDown size={14} />
@@ -174,11 +175,11 @@ function CommandStrip({ text, sudo }: { text: string; sudo: boolean }) {
       {open && (
         <div className="strip-more">
           <pre className="selectable">{full}</pre>
-          <button className="btn" onClick={() => void navigator.clipboard.writeText(runnable).then(() => desk.toast("Komut kopyalandı"))}>
-            <Copy size={14} /> Kopyala
+          <button className="btn" onClick={() => void navigator.clipboard.writeText(runnable).then(() => desk.toast(t("Command copied")))}>
+            <Copy size={14} /> {t("Copy")}
           </button>
           <button className="btn" onClick={() => desk.open("terminal", { typed: runnable })}>
-            <SquareTerminal size={14} /> Terminale yaz
+            <SquareTerminal size={14} /> {t("Type into terminal")}
           </button>
         </div>
       )}

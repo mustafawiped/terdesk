@@ -19,6 +19,13 @@ cargo tauri dev
 - `ui/src/desktop/`: windows and taskbar
 - `ui/src/apps/`: what is inside each window
 
+## Texts and languages
+
+The code holds the English text and `ui/src/tr.ts` holds the Turkish one: `t("Delete {0}?", name)`. A text without a
+translation does not compile. Messages written in Rust are translated by the `backend` part of the same file.
+
+To add a language, copy `tr.ts`, translate the values, and add it to `catalogs` and `LANGUAGES` in `ui/src/i18n.ts`.
+
 ## Test it
 
 ```

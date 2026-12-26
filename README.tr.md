@@ -2,7 +2,7 @@
 
 [English](README.md) · **Türkçe**
 
-![TerDesk masaüstü](docs/desktop.png)
+![TerDesk masaüstü](docs/desktop.tr.png)
 
 Ubuntu sunucularını SSH üzerinden masaüstü gibi kullanmanı sağlayan Windows uygulaması. Sunucuda bir masaüstü çalışmaz
 ve sunucuya hiçbir şey kurulmaz: her tıklama arkada sıradan bir terminal komutu çalıştırır, TerDesk çıktısını pencereye çevirir.
@@ -13,6 +13,7 @@ terminale yazdırırsın.
 ## İndir
 
 [Son sürüm](https://github.com/mustafawiped/terdesk/releases/latest): `setup.exe` kurar, `portable.exe` kurmadan çalışır. Windows 10 ve 11, 64 bit.
+Arayüz Türkçe ve İngilizce; Windows'un diliyle açılır, bağlantı ekranından değiştirilir.
 Dosyalar imzalı olmadığı için SmartScreen uyarabilir: **Ek bilgi → Yine de çalıştır**.
 
 ## Pencereler
@@ -79,6 +80,7 @@ node dev/deneme/uygulamalar.mjs $env:TEMP     # Docker bölümü için sunucuda 
 node dev/deneme/pencereler.mjs $env:TEMP
 node dev/deneme/docker-guncelleme.mjs $env:TEMP   # aynı "selam" kapsayıcısı ve bekleyen en az bir güncelleme gerekir
 node dev/deneme/guvenlik.mjs $env:TEMP
+node dev/deneme/ingilizce.mjs $env:TEMP      # İngilizce arayüzde çevrilmemiş ve sığmayan yazı arar
 ```
 
 Bağlantı motorunun canlı testleri (kopan ve donan ağ, dolu oturumlar, değişen kimlik ve sudo parolası) aynı sunucuyu

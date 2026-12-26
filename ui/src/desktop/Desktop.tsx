@@ -18,6 +18,7 @@ import { Dialogs, type DialogRequest } from "./Dialogs";
 import { Taskbar } from "./Taskbar";
 import { Notices, type Notice, type TransferItem } from "./Notices";
 import { WindowFrame, type Guard } from "./WindowFrame";
+import { t } from "../i18n";
 
 const HISTORY = 100;
 let nextNotice = 1;
@@ -102,7 +103,7 @@ export function Desktop(props: {
       return true;
     };
 
-    const run = async (command: string, o: RunOptions = {}, source = "Masaüstü", again = false): Promise<ExecResult> => {
+    const run = async (command: string, o: RunOptions = {}, source = t("Desktop"), again = false): Promise<ExecResult> => {
       const sudo = o.sudo === true;
       if (sudo && !ready.current) await unlock();
       const entry = logStart(id, { command, sudo, background: o.background === true, source });
@@ -129,7 +130,7 @@ export function Desktop(props: {
     const transfer = async (item: Omit<TransferItem, "id" | "done">, command: string, sudo: boolean, work: (key: string) => Promise<void>) => {
       const key = crypto.randomUUID();
       setTransfers((t) => [...t, { ...item, id: key, done: 0 }]);
-      const entry = logStart(id, { command, sudo, background: false, source: item.up ? "Yükleme" : "İndirme" });
+      const entry = logStart(id, { command, sudo, background: false, source: item.up ? t("File upload") : t("File download") });
       try {
         await work(key);
         logEnd(id, entry, 0, "");
@@ -154,15 +155,15 @@ export function Desktop(props: {
 
       async upload(files: LocalFile[], dir: string, sudo: boolean) {
         const plain = files.filter((f) => !f.isDir);
-        if (plain.length < files.length) toast("Klasör yüklemek henüz desteklenmiyor. Klasörün içindeki dosyaları seçip bırak.", "error");
+        if (plain.length < files.length) toast(t("Uploading folders is not supported yet. Select the files inside the folder and drop them."), "error");
         if (plain.length === 0) return;
-        const taken = new Set(parseList(must(await run(sh.list(dir), { sudo }, "Yükleme")).stdout).map((e) => e.name));
+        const taken = new Set(parseList(must(await run(sh.list(dir), { sudo }, t("File upload"))).stdout).map((e) => e.name));
         const clash = plain.filter((f) => taken.has(f.name));
         if (clash.length > 0) {
           const ok = await this.confirm({
-            title: clash.length === 1 ? `"${clash[0]!.name}" zaten var` : `${clash.length} dosya zaten var`,
-            body: `${dir} içindeki eski içerik yenisiyle değişir: ${clash.map((f) => f.name).join(", ")}`,
-            action: "Üzerine yaz", danger: true,
+            title: clash.length === 1 ? t("\"{0}\" already exists", clash[0]!.name) : t("{0} files already exist", clash.length),
+            body: t("The old content in {0} is replaced: {1}", dir, clash.map((f) => f.name).join(", ")),
+            action: t("Overwrite"), danger: true,
           });
           if (!ok) return;
         }
@@ -171,20 +172,20 @@ export function Desktop(props: {
           const command = sh.receive(sh.join(dir, f.name), f.size);
           if (await transfer({ name: f.name, total: f.size, up: true }, command, sudo, (key) => api.upload(id, key, f.path, command, sudo))) sent++;
         }
-        if (sent > 0) toast(sent === 1 ? "1 dosya yüklendi" : `${sent} dosya yüklendi`);
+        if (sent > 0) toast(sent === 1 ? t("1 file uploaded") : t("{0} files uploaded", sent));
         this.touch();
       },
 
       async download(entry, dir, sudo) {
         const folder = entry.kind === "dir";
         const path = sh.join(dir, entry.name);
-        const local = await save({ defaultPath: (folder ? `${entry.name}.tar.gz` : entry.name).replace(/[<>:"/\\|?*\n]/g, "_"), title: "İndirilecek yer" });
+        const local = await save({ defaultPath: (folder ? `${entry.name}.tar.gz` : entry.name).replace(/[<>:"/\\|?*\n]/g, "_"), title: t("Save to") });
         if (!local) return;
         const command = folder ? sh.sendFolder(path) : sh.send(path);
         const ok = await transfer({ name: entry.name, total: folder ? 0 : entry.size, up: false }, command, sudo, (key) =>
           api.download(id, key, local, command, sudo),
         );
-        if (ok) toast(`${entry.name} indirildi`);
+        if (ok) toast(t("{0} downloaded", entry.name));
       },
     };
   }, [id, info, profile, onLost]);
@@ -261,9 +262,9 @@ export function Desktop(props: {
             {!session.online && (
               <div className="offline" role="alert">
                 <Unplug size={18} />
-                <span>Sunucuyla bağlantı koptu. Açık pencerelerin duruyor.</span>
+                <span>{t("The connection to the server was lost. Your windows are still open.")}</span>
                 <button className="btn primary" disabled={reconnecting} onClick={() => void reconnect()}>
-                  {reconnecting ? "Bağlanıyor…" : "Yeniden bağlan"}
+                  {reconnecting ? t("Connecting…") : t("Reconnect")}
                 </button>
               </div>
             )}
@@ -275,9 +276,9 @@ export function Desktop(props: {
               await api.sudoLock(id);
               ready.current = false;
               setUnlocked(false);
-              desk.toast("Yönetici yetkisi kapatıldı");
+              desk.toast(t("Administrator rights turned off"));
             }}
-            onUnlock={() => void desk.run("true", { sudo: true }).then(() => desk.toast("Yönetici yetkisi açık"), (e) => !isCancelled(e) && desk.toast(explain(e), "error"))}
+            onUnlock={() => void desk.run("true", { sudo: true }).then(() => desk.toast(t("Administrator rights are on")), (e) => !isCancelled(e) && desk.toast(explain(e), "error"))}
             sessions={props.sessions} onSwitch={props.onSwitch} onAdd={props.onAdd} onLeave={() => void leave()}
           />
           {visible && <Dialogs requests={dialogs} />}
@@ -293,7 +294,7 @@ function MetersProvider({ children }: { children: ReactNode }) {
   const desk = useDesk();
   const [meters, setMeters] = useState<Meters>({ stats: null, history: [] });
   usePoll(async () => {
-    const s = parseStats(must(await desk.run(sh.stats(), { background: true }, "Görev çubuğu")).stdout);
+    const s = parseStats(must(await desk.run(sh.stats(), { background: true }, t("Taskbar"))).stdout);
     setMeters(({ stats: old, history }) => {
       const last = history.at(-1);
       const sample: Sample = {
@@ -332,7 +333,7 @@ const HomeIcons = memo(function HomeIcons({ dropDir }: { dropDir: string | null 
 
   const create = async (folder: boolean) => {
     const name = await desk.ask({
-      title: folder ? "Yeni klasör" : "Yeni dosya", label: "Ad", action: "Oluştur", validate: (v) => badName(v, entries),
+      title: folder ? t("New folder") : t("New file"), label: t("Name"), action: t("Create"), validate: (v) => badName(v, entries),
     });
     if (!name) return;
     try {
@@ -352,11 +353,11 @@ const HomeIcons = memo(function HomeIcons({ dropDir }: { dropDir: string | null 
         setMenu({
           x: e.clientX, y: e.clientY,
           items: [
-            { label: "Yeni klasör", icon: FolderPlus, run: () => void create(true) },
-            { label: "Yeni dosya", icon: FilePlus2, run: () => void create(false) },
+            { label: t("New folder"), icon: FolderPlus, run: () => void create(true) },
+            { label: t("New file"), icon: FilePlus2, run: () => void create(false) },
             null,
-            { label: "Burada terminal aç", icon: SquareTerminal, run: () => desk.open("terminal", {}) },
-            { label: "Yenile", icon: RefreshCw, run: () => void load().catch((err) => desk.toast(explain(err), "error")) },
+            { label: t("Open terminal here"), icon: SquareTerminal, run: () => desk.open("terminal", {}) },
+            { label: t("Refresh"), icon: RefreshCw, run: () => void load().catch((err) => desk.toast(explain(err), "error")) },
           ],
         })
       }
@@ -382,23 +383,23 @@ export function openEntry(desk: Desk, dir: string, e: Entry, sudo: boolean) {
   const path = sh.join(dir, e.name);
   const go = <A extends AppId>(app: A, p: AppProps[A]) => desk.open(app, p);
   if (e.kind === "dir") go("files", { path, sudo });
-  else if (e.kind === "broken") desk.toast(`Bağlantının gösterdiği yer yok: ${e.link}`, "error");
-  else if (e.kind === "other") desk.toast("Bu bir aygıt ya da soket, açılacak bir içeriği yok.", "error");
+  else if (e.kind === "broken") desk.toast(t("The link points to a missing place: {0}", e.link), "error");
+  else if (e.kind === "other") desk.toast(t("This is a device or a socket, so there is no content to open."), "error");
   else if (IMAGE.test(e.name)) go("image", { path, sudo });
   else go("editor", { path, sudo });
 }
 
 export function badName(value: string, entries: Entry[]): string | null {
-  if (value === "" || value === "." || value === "..") return "Bir ad yaz.";
-  if (value.includes("/")) return "Ad içinde / olamaz.";
-  if (new TextEncoder().encode(value).length > 255) return "Ad çok uzun.";
-  if (entries.some((e) => e.name === value)) return "Bu adda bir öğe zaten var.";
+  if (value === "" || value === "." || value === "..") return t("Type a name.");
+  if (value.includes("/")) return t("A name cannot contain /.");
+  if (new TextEncoder().encode(value).length > 255) return t("The name is too long.");
+  if (entries.some((e) => e.name === value)) return t("An item with this name already exists.");
   return null;
 }
 
 /** Görev çubuğundaki rozet için. Paket listesini yenilemez, yalnızca sunucunun bildiklerini okur. */
 function UpdatesPoller() {
   const desk = useDesk();
-  usePoll(async () => desk.setUpdates(parseUpdates(must(await desk.run(sh.updates(), { background: true, timeout: 120 }, "Görev çubuğu")).stdout)), 30 * 60_000);
+  usePoll(async () => desk.setUpdates(parseUpdates(must(await desk.run(sh.updates(), { background: true, timeout: 120 }, t("Taskbar"))).stdout)), 30 * 60_000);
   return null;
 }

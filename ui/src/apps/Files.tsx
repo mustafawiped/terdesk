@@ -11,6 +11,7 @@ import { byName, bytes, matches, when } from "../lib/format";
 import { modeText, parseList, type Entry } from "../lib/parse";
 import * as sh from "../lib/shell";
 import { EntryIcon, Menu, type MenuState } from "../ui";
+import { locale, plural, t } from "../i18n";
 
 type SortKey = "name" | "size" | "mtime" | "owner";
 
@@ -77,7 +78,7 @@ export function Files(props: AppProps["files"]) {
       // Tek bir okunamayan öğe yüzünden bütün klasörü hatalı sayma.
       if (r.code !== 0 && found.length === 0) {
         const denied = isDenied(r.stderr);
-        setProblem({ text: denied ? "Bu klasörü açma yetkin yok." : explain({ kind: "other", message: r.stderr }), denied });
+        setProblem({ text: denied ? t("You do not have permission to open this folder.") : explain({ kind: "other", message: r.stderr }), denied });
       } else setProblem(null);
     } catch (e) {
       if (mine !== turn.current) return;
@@ -91,7 +92,7 @@ export function Files(props: AppProps["files"]) {
   useEffect(() => {
     if (online) void load();
   }, [load, touched, online]);
-  useEffect(() => win.setTitle(path === desk.info.home ? "Ev" : sh.basename(path)), [win, path, desk]);
+  useEffect(() => win.setTitle(path === desk.info.home ? t("Home") : sh.basename(path)), [win, path, desk]);
   useEffect(() => win.setAdmin(admin), [win, admin]);
 
   const go = useCallback((to: string) => {
@@ -147,7 +148,7 @@ export function Files(props: AppProps["files"]) {
   const openOne = (e: Entry) => (e.kind === "dir" ? go(sh.join(path, e.name)) : openEntry(desk, path, e, admin));
 
   const create = async (folder: boolean) => {
-    const name = await desk.ask({ title: folder ? "Yeni klasör" : "Yeni dosya", label: "Ad", action: "Oluştur", validate: (v) => badName(v, entries) });
+    const name = await desk.ask({ title: folder ? t("New folder") : t("New file"), label: t("Name"), action: t("Create"), validate: (v) => badName(v, entries) });
     if (name) await act(async () => {
       must(await win.run((folder ? sh.mkdir : sh.newFile)(sh.join(path, name)), { sudo: admin }));
       setPicked(new Set([name]));
@@ -155,7 +156,7 @@ export function Files(props: AppProps["files"]) {
   };
   const rename = async (e: Entry) => {
     const name = await desk.ask({
-      title: "Yeniden adlandır", label: "Yeni ad", value: e.name, action: "Yeniden adlandır",
+      title: t("Rename"), label: t("New name"), value: e.name, action: t("Rename"),
       validate: (v) => (v === e.name ? null : badName(v, entries)),
     });
     if (name && name !== e.name) await act(async () => {
@@ -170,24 +171,25 @@ export function Files(props: AppProps["files"]) {
     const vital = paths.find(sh.isVital);
     const one = list.length === 1 ? list[0]! : null;
     const ok = await desk.confirm({
-      title: one ? `"${one.name}" silinsin mi?` : `${list.length} öğe silinsin mi?`,
+      title: one ? t("Delete \"{0}\"?", one.name) : t("Delete {0} items?", list.length),
       body: vital
-        ? `${vital} sunucunun çalışması için gerekli olabilir. Silersen sunucu bir daha açılmayabilir. Geri alınamaz.`
+        ? t("The server may need {0} to work. If you delete it, the server may never start again. This cannot be undone.", vital)
         : one?.kind === "dir" && one.link === null
-          ? "Klasör içindeki her şeyle birlikte kalıcı olarak silinir. Geri alınamaz."
-          : "Kalıcı olarak silinir, çöp kutusuna gitmez. Geri alınamaz.",
-      command, sudo: admin, action: "Kalıcı olarak sil", danger: true, typed: vital ? sh.basename(vital) : undefined,
+          ? t("The folder and everything in it are deleted permanently. This cannot be undone.")
+          : t("Deleted permanently, without a trash folder. This cannot be undone."),
+      command, sudo: admin, action: t("Delete permanently"), danger: true, typed: vital ? sh.basename(vital) : undefined,
     });
     if (ok) await act(async () => {
       must(await win.run(command, { sudo: admin, timeout: 600 }));
       setPicked(new Set());
-      desk.toast(one ? `${one.name} silindi` : `${list.length} öğe silindi`);
+      desk.toast(one ? t("{0} deleted", one.name) : t("{0} items deleted", list.length));
     });
   };
   const take = (list: Entry[], mode: "copy" | "move") => {
     if (!list.length) return;
     desk.clipboard.set({ mode, sudo: admin, entries: list.map((e) => ({ path: sh.join(path, e.name), name: e.name })) });
-    desk.toast(`${list.length === 1 ? list[0]!.name : `${list.length} öğe`} ${mode === "copy" ? "kopyalandı" : "kesildi"}. Hedef klasörde yapıştır.`);
+    const what = list.length === 1 ? list[0]!.name : t("{0} items", list.length);
+    desk.toast(mode === "copy" ? t("{0} copied. Paste in the target folder.", what) : t("{0} cut. Paste in the target folder.", what));
   };
   const paste = async () => {
     const clip = desk.clipboard.get();
@@ -205,7 +207,7 @@ export function Files(props: AppProps["files"]) {
     });
   };
   const upload = () => act(async () => {
-    const files = await pickFiles({ multiple: true, title: "Yüklenecek dosyaları seç" });
+    const files = await pickFiles({ multiple: true, title: t("Choose files to upload") });
     if (files?.length) await desk.upload(await api.localFileInfo(files), path, admin);
   });
 
@@ -214,16 +216,16 @@ export function Files(props: AppProps["files"]) {
     setMenu({
       x: ev.clientX, y: ev.clientY,
       items: [
-        ...(one ? [{ label: "Aç", icon: Eye, keys: "Enter", run: () => openOne(one) }] : []),
-        ...(one?.kind === "dir" ? [{ label: "Yeni pencerede aç", icon: Folder, run: () => desk.open("files", { path: sh.join(path, one.name), sudo: admin }) }] : []),
-        ...(one && (one.kind === "dir" || one.kind === "file") ? [{ label: one.kind === "dir" ? "Arşiv olarak indir" : "İndir", icon: Download, run: () => void act(() => desk.download(one, path, admin)) }] : []),
+        ...(one ? [{ label: t("Open"), icon: Eye, keys: "Enter", run: () => openOne(one) }] : []),
+        ...(one?.kind === "dir" ? [{ label: t("Open in new window"), icon: Folder, run: () => desk.open("files", { path: sh.join(path, one.name), sudo: admin }) }] : []),
+        ...(one && (one.kind === "dir" || one.kind === "file") ? [{ label: one.kind === "dir" ? t("Download as archive") : t("Download"), icon: Download, run: () => void act(() => desk.download(one, path, admin)) }] : []),
         null,
-        { label: "Kes", icon: Scissors, keys: "Ctrl+X", run: () => take(list, "move") },
-        { label: "Kopyala", icon: Copy, keys: "Ctrl+C", run: () => take(list, "copy") },
-        ...(one ? [{ label: "Yeniden adlandır", icon: Pencil, keys: "F2", run: () => void rename(one) }] : []),
+        { label: t("Cut"), icon: Scissors, keys: "Ctrl+X", run: () => take(list, "move") },
+        { label: t("Copy"), icon: Copy, keys: "Ctrl+C", run: () => take(list, "copy") },
+        ...(one ? [{ label: t("Rename"), icon: Pencil, keys: "F2", run: () => void rename(one) }] : []),
         null,
-        { label: "Sil", icon: Trash2, keys: "Delete", danger: true, run: () => void remove(list) },
-        ...(one ? [null, { label: "Özellikler", icon: Info, run: () => setDetails(one) }] : []),
+        { label: t("Delete"), icon: Trash2, keys: "Delete", danger: true, run: () => void remove(list) },
+        ...(one ? [null, { label: t("Properties"), icon: Info, run: () => setDetails(one) }] : []),
       ],
     });
   };
@@ -231,13 +233,13 @@ export function Files(props: AppProps["files"]) {
     setMenu({
       x: ev.clientX, y: ev.clientY,
       items: [
-        { label: "Yeni klasör", icon: FolderPlus, run: () => void create(true) },
-        { label: "Yeni dosya", icon: FilePlus2, run: () => void create(false) },
-        { label: "Dosya yükle", icon: Upload, run: () => void upload() },
-        { label: "Yapıştır", icon: ClipboardPaste, keys: "Ctrl+V", disabled: !desk.clipboard.get(), run: () => void paste() },
+        { label: t("New folder"), icon: FolderPlus, run: () => void create(true) },
+        { label: t("New file"), icon: FilePlus2, run: () => void create(false) },
+        { label: t("Upload files"), icon: Upload, run: () => void upload() },
+        { label: t("Paste"), icon: ClipboardPaste, keys: "Ctrl+V", disabled: !desk.clipboard.get(), run: () => void paste() },
         null,
-        { label: "Burada terminal aç", icon: SquareTerminal, run: () => desk.open("terminal", { typed: `cd ${sh.q(path)}` }) },
-        { label: "Yenile", icon: RefreshCw, keys: "F5", run: () => void load() },
+        { label: t("Open terminal here"), icon: SquareTerminal, run: () => desk.open("terminal", { typed: `cd ${sh.q(path)}` }) },
+        { label: t("Refresh"), icon: RefreshCw, keys: "F5", run: () => void load() },
       ],
     });
 
@@ -285,44 +287,44 @@ export function Files(props: AppProps["files"]) {
     <div className="files">
       <aside>
         {[
-          { path: desk.info.home, name: "Ev", icon: House },
-          { path: "/", name: "Sunucu kökü", icon: HardDrive },
+          { path: desk.info.home, name: t("Home"), icon: House },
+          { path: "/", name: t("Server root"), icon: HardDrive },
           ...desk.info.places.map((p) => ({ path: p, name: p, icon: Folder })),
         ].map((p) => (
           <button key={p.path} className={path === p.path ? "on" : ""} onClick={() => go(p.path)}><p.icon size={16} />{p.name}</button>
         ))}
         <label className="check admin-switch">
-          <input type="checkbox" checked={admin} onChange={(e) => setAdminState(e.target.checked)} /> Yönetici olarak
+          <input type="checkbox" checked={admin} onChange={(e) => setAdminState(e.target.checked)} /> {t("As administrator")}
         </label>
       </aside>
       <div className="files-main">
         <div className="toolbar">
-          <button className="icon-btn" title="Geri" aria-label="Geri" disabled={trail.at === 0} onClick={() => step(-1)}><ArrowLeft size={17} /></button>
-          <button className="icon-btn" title="İleri" aria-label="İleri" disabled={trail.at === trail.paths.length - 1} onClick={() => step(1)}><ArrowRight size={17} /></button>
-          <button className="icon-btn" title="Üst klasör" aria-label="Üst klasör" disabled={path === "/"} onClick={() => go(sh.dirname(path))}><ArrowUp size={17} /></button>
+          <button className="icon-btn" title={t("Back")} aria-label={t("Back")} disabled={trail.at === 0} onClick={() => step(-1)}><ArrowLeft size={17} /></button>
+          <button className="icon-btn" title={t("Forward")} aria-label={t("Forward")} disabled={trail.at === trail.paths.length - 1} onClick={() => step(1)}><ArrowRight size={17} /></button>
+          <button className="icon-btn" title={t("Parent folder")} aria-label={t("Parent folder")} disabled={path === "/"} onClick={() => go(sh.dirname(path))}><ArrowUp size={17} /></button>
           {typed === null ? (
-            <div className="crumbs" title="Yol yazmak için boş yere tıkla ya da Ctrl+L'ye bas" onClick={(e) => e.target === e.currentTarget && setTyped(path)}>
+            <div className="crumbs" title={t("Click the empty space or press Ctrl+L to type a path")} onClick={(e) => e.target === e.currentTarget && setTyped(path)}>
               <button onClick={() => go("/")}>/</button>
               {crumbs.map((c, i) => (
                 <button key={i} onClick={() => go(`/${crumbs.slice(0, i + 1).join("/")}`)}>{c}</button>
               ))}
             </div>
           ) : (
-            <input className="path-input" autoFocus spellCheck={false} aria-label="Yol" value={typed} onChange={(e) => setTyped(e.target.value)}
+            <input className="path-input" autoFocus spellCheck={false} aria-label={t("Path")} value={typed} onChange={(e) => setTyped(e.target.value)}
               onBlur={() => setTyped(null)}
               onKeyDown={(e) => {
                 if (e.key === "Enter") go(sh.resolve(path, desk.info.home, typed));
                 if (e.key === "Escape") setTyped(null);
               }} />
           )}
-          <input className="search" type="search" placeholder="Bu klasörde ara" aria-label="Bu klasörde ara" value={filter} onChange={(e) => setFilter(e.target.value)} />
-          <button className="icon-btn" title="Yeni klasör" aria-label="Yeni klasör" onClick={() => void create(true)}><FolderPlus size={17} /></button>
-          <button className="icon-btn" title="Dosya yükle" aria-label="Dosya yükle" onClick={() => void upload()}><Upload size={17} /></button>
-          <button className="icon-btn" title={showHidden ? "Gizli dosyaları sakla" : "Gizli dosyaları göster"} aria-label="Gizli dosyalar" aria-pressed={showHidden} onClick={() => setShowHidden(!showHidden)}>
+          <input className="search" type="search" placeholder={t("Search this folder")} aria-label={t("Search this folder")} value={filter} onChange={(e) => setFilter(e.target.value)} />
+          <button className="icon-btn" title={t("New folder")} aria-label={t("New folder")} onClick={() => void create(true)}><FolderPlus size={17} /></button>
+          <button className="icon-btn" title={t("Upload files")} aria-label={t("Upload files")} onClick={() => void upload()}><Upload size={17} /></button>
+          <button className="icon-btn" title={showHidden ? t("Hide hidden files") : t("Show hidden files")} aria-label={t("Hidden files")} aria-pressed={showHidden} onClick={() => setShowHidden(!showHidden)}>
             {showHidden ? <Eye size={17} /> : <EyeOff size={17} />}
           </button>
         </div>
-        <div className="file-head">{head("name", "Ad")}{head("size", "Boyut")}{head("mtime", "Değişiklik")}{head("owner", "Sahip")}<span className="th mode">İzinler</span></div>
+        <div className="file-head">{head("name", t("Name"))}{head("size", t("Size"))}{head("mtime", t("Modified"))}{head("owner", t("Owner"))}<span className="th mode">{t("Permissions")}</span></div>
         <div
           ref={listEl} className="file-list" role="listbox" aria-multiselectable tabIndex={0} aria-label={path} aria-busy={loading}
           data-drop={path} data-admin={admin} onKeyDown={keys}
@@ -332,11 +334,11 @@ export function Files(props: AppProps["files"]) {
           {problem ? (
             <div className="empty">
               <p>{problem.text}</p>
-              {problem.denied && !admin && <button className="btn" onClick={() => setAdminState(true)}><ShieldCheck size={16} /> Yönetici olarak aç</button>}
+              {problem.denied && !admin && <button className="btn" onClick={() => setAdminState(true)}><ShieldCheck size={16} /> {t("Open as administrator")}</button>}
             </div>
           ) : shown.length === 0 && !loading ? (
             <div className="empty" onContextMenu={emptyMenu}>
-              <p>{filter ? `"${filter}" ile eşleşen dosya yok.` : hiddenCount ? "Burada yalnızca gizli dosyalar var." : "Bu klasör boş. Windows'tan dosya sürükleyip bırakabilirsin."}</p>
+              <p>{filter ? t("No files match \"{0}\".", filter) : hiddenCount ? t("There are only hidden files here.") : t("This folder is empty. You can drag and drop files from Windows.")}</p>
             </div>
           ) : (
             <>
@@ -365,8 +367,8 @@ export function Files(props: AppProps["files"]) {
         </div>
         <p className="status">
           {chosen.length > 0
-            ? `${chosen.length} öğe seçili${chosen.some((e) => e.kind === "file") ? `, ${bytes(chosen.reduce((n, e) => n + (e.kind === "file" ? e.size : 0), 0))}` : ""}`
-            : `${shown.length} öğe${!showHidden && hiddenCount ? `, ${hiddenCount} gizli` : ""}`}
+            ? t("{0} selected{1}", chosen.length, chosen.some((e) => e.kind === "file") ? `, ${bytes(chosen.reduce((n, e) => n + (e.kind === "file" ? e.size : 0), 0))}` : "")
+            : plural(shown.length, "{0} item", "{0} items") + (!showHidden && hiddenCount ? t(", {0} hidden", hiddenCount) : "")}
         </p>
       </div>
       {menu && <Menu {...menu} onClose={() => setMenu(null)} />}
@@ -375,8 +377,8 @@ export function Files(props: AppProps["files"]) {
   );
 }
 
-const WHO = ["Sahibi", "Grubu", "Herkes"] as const;
-const BITS = [[4, "Okuma"], [2, "Yazma"], [1, "Çalıştırma"]] as const;
+const WHO = [t("User"), t("Group"), t("Everyone")] as const;
+const BITS = [[4, t("Read")], [2, t("Write")], [1, t("Execute")]] as const;
 
 function Details({ entry, dir, admin, onClose }: { entry: Entry; dir: string; admin: boolean; onClose(): void }) {
   const desk = useDesk();
@@ -390,11 +392,11 @@ function Details({ entry, dir, admin, onClose }: { entry: Entry; dir: string; ad
   useEffect(() => ref.current!.showModal(), []);
 
   const measure = async () => {
-    setTotal("Hesaplanıyor…");
+    setTotal(t("Calculating…"));
     try {
       const r = await win.run(sh.diskUsage(path), { sudo: admin, timeout: 300 });
       const n = parseInt(r.stdout);
-      setTotal(Number.isNaN(n) ? "Hesaplanamadı" : `${bytes(n)}${r.code ? " (okunamayan yerler hariç)" : ""}`);
+      setTotal(Number.isNaN(n) ? t("Could not calculate") : `${bytes(n)}${r.code ? t(" (without unreadable parts)") : ""}`);
     } catch (e) {
       setTotal(explain(e));
     }
@@ -403,7 +405,7 @@ function Details({ entry, dir, admin, onClose }: { entry: Entry; dir: string; ad
     setError("");
     try {
       if (owner !== `${entry.owner}:${entry.group}`) {
-        if (!/^[A-Za-z0-9_][\w.-]*\$?(:[A-Za-z0-9_][\w.-]*)?$/.test(owner)) throw new Error("Sahip alanını kullanıcı:grup biçiminde yaz.");
+        if (!/^[A-Za-z0-9_][\w.-]*\$?(:[A-Za-z0-9_][\w.-]*)?$/.test(owner)) throw new Error(t("Write the owner as user:group."));
         // Sahip değiştirmeyi yalnızca root yapabilir.
         must(await win.run(sh.chown(owner, path), { sudo: true }));
       }
@@ -421,22 +423,22 @@ function Details({ entry, dir, admin, onClose }: { entry: Entry; dir: string; ad
   };
 
   return (
-    <dialog ref={ref} className="details" aria-label={`${entry.name} özellikleri`} onCancel={(e) => { e.preventDefault(); onClose(); }}>
+    <dialog ref={ref} className="details" aria-label={t("Properties of {0}", entry.name)} onCancel={(e) => { e.preventDefault(); onClose(); }}>
       <form onSubmit={(e) => { e.preventDefault(); void apply(); }}>
         <h2><EntryIcon entry={entry} size={26} /> {entry.name}</h2>
         <dl>
-          <dt>Yer</dt><dd className="selectable">{path}</dd>
-          {entry.link !== null && <><dt>Bağlantı</dt><dd>{entry.link}</dd></>}
-          <dt>Boyut</dt>
-          <dd>{entry.kind === "dir" ? (total ?? <button type="button" className="btn" onClick={() => void measure()}>Hesapla</button>) : bytes(entry.size)}</dd>
-          <dt>Değişiklik</dt><dd>{new Date(entry.mtime * 1000).toLocaleString("tr")}</dd>
+          <dt>{t("Location")}</dt><dd className="selectable">{path}</dd>
+          {entry.link !== null && <><dt>{t("Link target")}</dt><dd>{entry.link}</dd></>}
+          <dt>{t("Size")}</dt>
+          <dd>{entry.kind === "dir" ? (total ?? <button type="button" className="btn" onClick={() => void measure()}>{t("Calculate")}</button>) : bytes(entry.size)}</dd>
+          <dt>{t("Modified")}</dt><dd>{new Date(entry.mtime * 1000).toLocaleString(locale)}</dd>
         </dl>
-        <label>Sahip ve grup
+        <label>{t("Owner and group")}
           <input spellCheck={false} value={owner} onChange={(e) => setOwner(e.target.value)} />
         </label>
         {entry.link === null && (
           <table className="perm">
-            <thead><tr><th>İzinler <code>{mode}</code></th>{BITS.map(([, t]) => <th key={t}>{t}</th>)}</tr></thead>
+            <thead><tr><th>{t("Permissions")} <code>{mode}</code></th>{BITS.map(([, t]) => <th key={t}>{t}</th>)}</tr></thead>
             <tbody>
               {WHO.map((w, i) => (
                 <tr key={w}><th>{w}</th>
@@ -449,7 +451,7 @@ function Details({ entry, dir, admin, onClose }: { entry: Entry; dir: string; ad
           </table>
         )}
         {error && <p className="error" role="alert">{error}</p>}
-        <footer><button type="button" className="btn" onClick={onClose}>Vazgeç</button><button className="btn primary">Kaydet</button></footer>
+        <footer><button type="button" className="btn" onClick={onClose}>{t("Cancel")}</button><button className="btn primary">{t("Save")}</button></footer>
       </form>
     </dialog>
   );

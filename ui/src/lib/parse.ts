@@ -1,5 +1,7 @@
 // Komut çıktılarını arayüzün kullandığı verilere çevirir. Yan etkisi yoktur.
+import { percent } from "./format";
 import { SECTION } from "./shell";
+import { locale, plural, t } from "../i18n";
 
 const sections = (out: string) => out.split(`${SECTION}\n`);
 const lines = (s: string | undefined) => (s ?? "").split("\n").filter((l) => l.trim() !== "");
@@ -17,7 +19,7 @@ export interface ServerInfo {
 
 export function parseProbe(out: string): ServerInfo {
   const f = out.split("\0");
-  if (f.length < 8) throw new Error("Sunucu beklenmeyen bir yanıt verdi. Linux dışı bir sistem olabilir.");
+  if (f.length < 8) throw new Error(t("The server gave an unexpected answer. It may not be running Linux."));
   return {
     hostname: f[0]!,
     user: f[1]!,
@@ -371,29 +373,42 @@ export function parseContainers(out: string): Container[] {
   });
 }
 
-const UNITS: Record<string, string> = { second: "saniye", minute: "dakika", hour: "saat", day: "gün", week: "hafta", month: "ay", year: "yıl" };
-const HEALTH: Record<string, string> = { healthy: "sağlıklı", unhealthy: "sağlık denetimi başarısız", "health: starting": "sağlık denetimi sürüyor", Paused: "duraklatıldı" };
+const UNITS: Record<string, (n: number) => string> = {
+  second: (n) => plural(n, "{0} second", "{0} seconds"),
+  minute: (n) => plural(n, "{0} minute", "{0} minutes"),
+  hour: (n) => plural(n, "{0} hour", "{0} hours"),
+  day: (n) => plural(n, "{0} day", "{0} days"),
+  week: (n) => plural(n, "{0} week", "{0} weeks"),
+  month: (n) => plural(n, "{0} month", "{0} months"),
+  year: (n) => plural(n, "{0} year", "{0} years"),
+};
+const HEALTH: Record<string, string> = { healthy: t("healthy"), unhealthy: t("health check failing"), "health: starting": t("health check running"), Paused: t("paused") };
 
 function dockerDuration(s: string): string {
-  if (/^less than a second/i.test(s)) return "1 saniyeden az";
+  if (/^less than a second/i.test(s)) return t("less than a second");
   const m = /^(About )?(an?|\d+) (second|minute|hour|day|week|month|year)s?/.exec(s);
-  return m ? `${m[1] ? "yaklaşık " : ""}${/^an?$/.test(m[2]!) ? 1 : m[2]} ${UNITS[m[3]!]}` : s;
+  if (!m) return s;
+  const text = UNITS[m[3]!]!(/^an?$/.test(m[2]!) ? 1 : Number(m[2]));
+  return m[1] ? t("about {0}", text) : text;
 }
 
 /** "Up 2 hours (healthy)" → "Çalışıyor, 2 saat, sağlıklı". Tanınmayan metin olduğu gibi kalır. */
 export function dockerStatus(s: string): string {
   const up = /^Up (.+?)(?: \((.+)\))?$/.exec(s);
-  if (up) return `Çalışıyor, ${dockerDuration(up[1]!)}${up[2] ? `, ${HEALTH[up[2]] ?? up[2]}` : ""}`;
+  if (up) return t("Up {0}{1}", dockerDuration(up[1]!), up[2] ? `, ${HEALTH[up[2]] ?? up[2]}` : "");
   const down = /^(Exited|Restarting) \((\d+)\) (.+?)(?: ago)?$/.exec(s);
-  if (down) return `${dockerDuration(down[3]!)} önce ${down[1] === "Exited" ? "kapandı" : "yeniden başladı"} (kod ${down[2]})`;
-  return s === "Created" ? "Oluşturuldu, hiç başlatılmadı" : s;
+  if (down) {
+    const ago = dockerDuration(down[3]!);
+    return down[1] === "Exited" ? t("Exited {0} ago (code {1})", ago, down[2]) : t("Restarted {0} ago (code {1})", ago, down[2]);
+  }
+  return s === "Created" ? t("Created, never started") : s;
 }
 
 /** Docker'ın "6.71MB", "424KiB" gibi boyutlarını arayüzün biçimine çevirir. */
 export function dockerSize(s: string): string {
   const m = /^([\d.]+)\s*([kKMGT]?)i?B/.exec(s);
   if (!m) return "";
-  return `${Number(m[1]).toLocaleString("tr", { maximumFractionDigits: 1 })} ${m[2]!.toUpperCase()}B`;
+  return `${Number(m[1]).toLocaleString(locale, { maximumFractionDigits: 1 })} ${m[2]!.toUpperCase()}B`;
 }
 
 export interface Load {
@@ -403,7 +418,7 @@ export interface Load {
 export const parseContainerStats = (out: string) =>
   new Map<string, Load>(json(out).map((s) => [
     s.ID ?? "",
-    { cpu: `%${parseFloat(s.CPUPerc ?? "0").toLocaleString("tr", { maximumFractionDigits: 1 })}`, mem: dockerSize(s.MemUsage ?? "") },
+    { cpu: percent(parseFloat(s.CPUPerc ?? "0"), 1), mem: dockerSize(s.MemUsage ?? "") },
   ]));
 
 export interface DockerImage {

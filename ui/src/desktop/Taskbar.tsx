@@ -4,9 +4,10 @@ import type { SessionState } from "../App";
 import { APPS, EMPTY_PROPS, pinnedApps } from "../apps/registry";
 import { hexOf } from "../colors";
 import { useDesk, useLive, useMeters, type AppId } from "../desk";
-import { bytes } from "../lib/format";
+import { bytes, percent } from "../lib/format";
 import type { WmAction, WmState } from "../lib/wm";
 import { Menu, type MenuState } from "../ui";
+import { plural, t } from "../i18n";
 
 export function Taskbar(p: {
   state: WmState;
@@ -25,7 +26,7 @@ export function Taskbar(p: {
   const { online, updates } = useLive();
   const { stats, history } = useMeters();
   const waiting = updates?.list.filter((u) => u.ready).length ?? 0;
-  const news = waiting ? `${waiting} güncelleme hazır` : updates?.reboot ? "Sunucu yeniden başlatılmalı" : "";
+  const news = waiting ? plural(waiting, "{0} update ready", "{0} updates ready") : updates?.reboot ? t("The server needs a restart") : "";
   const [menu, setMenu] = useState<MenuState | null>(null);
   const pinned = pinnedApps(desk.info);
   const others = [...new Set(p.state.windows.map((w) => w.app as AppId))].filter((a) => !pinned.includes(a));
@@ -52,9 +53,9 @@ export function Taskbar(p: {
     const box = el.getBoundingClientRect();
     const items: MenuState["items"] = [];
     if (pinned.includes(app) && (!APPS[app].only || wins.length === 0))
-      items.push({ label: "Yeni pencere", icon: Plus, run: () => desk.open(app, EMPTY_PROPS[app]()) });
+      items.push({ label: t("New window"), icon: Plus, run: () => desk.open(app, EMPTY_PROPS[app]()) });
     if (wins.length > 0)
-      items.push({ label: wins.length > 1 ? "Tüm pencereleri kapat" : "Pencereyi kapat", run: () => wins.forEach((w) => p.onClose(w.id)) });
+      items.push({ label: wins.length > 1 ? t("Close all windows") : t("Close window"), run: () => wins.forEach((w) => p.onClose(w.id)) });
     if (items.length) setMenu({ x: box.left, y: box.top - 6, up: true, items });
   };
 
@@ -68,15 +69,15 @@ export function Taskbar(p: {
           run: () => p.onSwitch(s.id),
         })),
         null,
-        { label: "Başka sunucuya bağlan", icon: Plus, run: p.onAdd },
-        { label: "Bağlantıyı kes", icon: LogOut, run: p.onLeave },
+        { label: t("Connect to another server"), icon: Plus, run: p.onAdd },
+        { label: t("Disconnect"), icon: LogOut, run: p.onLeave },
       ],
     });
   };
 
   return (
-    <nav className="taskbar" aria-label="Görev çubuğu">
-      <button className="server-btn" onClick={(e) => serverMenu(e.currentTarget)} title={`${desk.info.os}, çekirdek ${desk.info.kernel}`}>
+    <nav className="taskbar" aria-label={t("Taskbar")}>
+      <button className="server-btn" onClick={(e) => serverMenu(e.currentTarget)} title={t("{0}, kernel {1}", desk.info.os, desk.info.kernel)}>
         <i className={online ? "" : "off"} />
         <span>{desk.info.user}@{desk.info.hostname}</span>
         <ChevronUp size={14} />
@@ -97,17 +98,17 @@ export function Taskbar(p: {
           );
         })}
       </div>
-      <button className="gauges" onClick={() => desk.open("monitor", null)} title="Sistem penceresini aç">
-        <Gauge label="İşlemci" value={cpu} detail={`%${Math.round(cpu)}`} />
-        <Gauge label="Bellek" value={mem} detail={stats ? bytes(stats.memUsed) : "-"} />
-        {disk && <Gauge label="Disk" value={(100 * disk.used) / disk.size} detail={`${bytes(disk.size - disk.used)} boş`} />}
+      <button className="gauges" onClick={() => desk.open("monitor", null)} title={t("Open the System window")}>
+        <Gauge label={t("CPU")} value={cpu} detail={percent(cpu)} />
+        <Gauge label={t("Memory")} value={mem} detail={stats ? bytes(stats.memUsed) : "-"} />
+        {disk && <Gauge label={t("Disk")} value={(100 * disk.used) / disk.size} detail={t("{0} free", bytes(disk.size - disk.used))} />}
       </button>
       <button className={`lock ${p.unlocked ? "on" : ""}`} onClick={p.unlocked ? p.onLock : p.onUnlock}
-        aria-label={p.unlocked ? "Yönetici yetkisi açık, kapat" : "Yönetici yetkisi kapalı, aç"}
-        title={p.unlocked ? "Yönetici yetkisi açık. Kapatmak için tıkla." : "Yönetici yetkisi kapalı. Açmak için tıkla."}>
+        aria-label={p.unlocked ? t("Administrator rights are on, turn off") : t("Administrator rights are off, turn on")}
+        title={p.unlocked ? t("Administrator rights are on. Click to turn off.") : t("Administrator rights are off. Click to turn on.")}>
         {p.unlocked ? <LockOpen size={17} /> : <Lock size={17} />}
       </button>
-      <span className="clock" title="Sunucunun saati">{stats?.clock.split(" ")[0] ?? "--:--"}</span>
+      <span className="clock" title={t("Server time")}>{stats?.clock.split(" ")[0] ?? "--:--"}</span>
       {menu && <Menu {...menu} onClose={() => setMenu(null)} />}
     </nav>
   );
@@ -115,7 +116,7 @@ export function Taskbar(p: {
 
 function Gauge({ label, value, detail }: { label: string; value: number; detail: string }) {
   return (
-    <span className="gauge" title={`${label}: %${Math.round(value)}`}>
+    <span className="gauge" title={`${label}: ${percent(value)}`}>
       <span>{label}</span> <b>{detail}</b>
       <i><i className={value >= 90 ? "high" : ""} style={{ width: `${Math.min(100, value)}%` }} /></i>
     </span>

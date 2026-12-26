@@ -1,6 +1,7 @@
 import { Download, Upload, X } from "lucide-react";
 import { api } from "../ipc";
 import { bytes } from "../lib/format";
+import { t } from "../i18n";
 
 export interface Notice {
   id: number;
@@ -19,21 +20,21 @@ export interface TransferItem {
 export function Notices(p: { notices: Notice[]; transfers: TransferItem[]; onDismiss(id: number): void }) {
   return (
     <div className="notices" aria-live="polite">
-      {p.transfers.map((t) => (
-        <div key={t.id} className="notice transfer">
-          {t.up ? <Upload size={16} /> : <Download size={16} />}
+      {p.transfers.map((item) => (
+        <div key={item.id} className="notice transfer">
+          {item.up ? <Upload size={16} /> : <Download size={16} />}
           <div>
-            <span className="name">{t.name}</span>
-            <progress value={t.total ? t.done : undefined} max={t.total || undefined} />
-            <small>{bytes(t.done)}{t.total > 0 && ` / ${bytes(t.total)}`}</small>
+            <span className="name">{item.name}</span>
+            <progress value={item.total ? item.done : undefined} max={item.total || undefined} />
+            <small>{bytes(item.done)}{item.total > 0 && ` / ${bytes(item.total)}`}</small>
           </div>
-          <button className="icon-btn" aria-label={`${t.name} aktarımını iptal et`} title="İptal et" onClick={() => void api.cancelTransfer(t.id)}><X size={15} /></button>
+          <button className="icon-btn" aria-label={t("Cancel transfer of {0}", item.name)} title={t("Cancel transfer")} onClick={() => void api.cancelTransfer(item.id)}><X size={15} /></button>
         </div>
       ))}
       {p.notices.map((n) => (
         <div key={n.id} className={`notice ${n.kind}`} role={n.kind === "error" ? "alert" : undefined}>
           <span>{n.text}</span>
-          <button className="icon-btn" aria-label="Bildirimi kapat" onClick={() => p.onDismiss(n.id)}><X size={15} /></button>
+          <button className="icon-btn" aria-label={t("Dismiss notification")} onClick={() => p.onDismiss(n.id)}><X size={15} /></button>
         </div>
       ))}
     </div>
