@@ -123,7 +123,10 @@ export function Desktop(props: {
       const def = APPS[app];
       const key = def.only?.(p);
       const same = key !== undefined && now.current.state.windows.find((w) => w.app === app && def.only!(w.props as never) === key);
-      if (same) return dispatch({ type: "focus", id: same.id });
+      if (same) {
+        if (def.retarget) dispatch({ type: "props", id: same.id, props: p });
+        return dispatch({ type: "focus", id: same.id });
+      }
       dispatch({ type: "open", app, props: p, title: def.title(p), w: def.size[0], h: def.size[1], area: now.current.area });
     };
 
@@ -155,7 +158,10 @@ export function Desktop(props: {
 
       async upload(files: LocalFile[], dir: string, sudo: boolean) {
         const plain = files.filter((f) => !f.isDir);
-        if (plain.length < files.length) toast(t("Uploading folders is not supported yet. Select the files inside the folder and drop them."), "error");
+        const folders = files.filter((f) => f.isDir);
+        if (folders.length > 1) toast(t("Drop one folder at a time."), "error");
+        // Proje klasörü kullanıcının kendi yetkisiyle kurulur; yönetici penceresine bırakılan ev klasörüne gider.
+        else if (folders[0]) open("projects", { drop: { path: folders[0].path, dir: sudo ? info.home : dir } });
         if (plain.length === 0) return;
         const taken = new Set(parseList(must(await run(sh.list(dir), { sudo }, t("File upload"))).stdout).map((e) => e.name));
         const clash = plain.filter((f) => taken.has(f.name));
@@ -175,6 +181,11 @@ export function Desktop(props: {
         if (sent > 0) toast(sent === 1 ? t("1 file uploaded") : t("{0} files uploaded", sent));
         this.touch();
       },
+
+      uploadFolder: (name, path, files, command) =>
+        transfer({ name, total: files.reduce((n, f) => n + f.size, 0), up: true }, command, false, (key) =>
+          api.uploadFolder(id, key, path, files.map((f) => f.path), command),
+        ),
 
       async download(entry, dir, sudo) {
         const folder = entry.kind === "dir";

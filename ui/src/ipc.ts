@@ -1,6 +1,7 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { fromBackend, t } from "./i18n";
+import type { Folder } from "./lib/project";
 
 export type AuthKind = "password" | "key" | "agent";
 
@@ -56,6 +57,8 @@ export interface LocalFile {
   size: number;
   isDir: boolean;
 }
+
+export type AiKind = "anthropic" | "openai" | "ollama";
 
 export function asAppError(e: unknown): AppError {
   if (typeof e === "object" && e !== null && "kind" in e) return e as AppError;
@@ -145,6 +148,18 @@ export const api = {
   /** Bu kadar baytın ekrana işlendiğini bildirir; sunucudan okuma buna göre hızlanır ya da bekler. */
   ptyAck: (id: number, bytes: number) => invoke<void>("pty_ack", { id, bytes }),
   ptyClose: (id: number) => invoke<void>("pty_close", { id }),
+  scanFolder: (path: string) => invoke<Folder>("scan_folder", { path }),
+  /** Klasörün içindeki dosyaların ilk 64 KB'ı. */
+  readFolderTexts: (path: string, files: string[]) => invoke<Record<string, string>>("read_folder_texts", { path, files }),
+  uploadFolder: (session: number, id: string, localPath: string, files: string[], command: string) =>
+    invoke<void>("upload_folder", { session, id, localPath, files, command, sudo: false }),
+  canReach: (host: string, port: number) => invoke<boolean>("can_reach", { host, port }),
+  openSite: (url: string) => invoke<void>("open_site", { url }),
+  /** Kullanılabilecek modelleri döndürür. Anahtar bundan sonra yalnızca Rust tarafında durur. */
+  aiConnect: (kind: AiKind, url: string, key: string) => invoke<string[]>("ai_connect", { kind, url, key }),
+  aiAsk: (model: string, system: string, prompt: string) => invoke<string>("ai_ask", { model, system, prompt }),
+  aiCancel: () => invoke<void>("ai_cancel"),
+  aiForget: () => invoke<void>("ai_forget"),
 };
 
 export const onSessionClosed = (f: (session: number) => void) =>

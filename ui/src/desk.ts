@@ -4,6 +4,7 @@ import type { ExecResult, LocalFile, Profile } from "./ipc";
 import { friendly } from "./ipc";
 import { EXIT } from "./lib/shell";
 import type { CpuTicks, Entry, ServerInfo, Stats, UpdateInfo } from "./lib/parse";
+import type { FolderFile } from "./lib/project";
 import { t } from "./i18n";
 
 export interface RunOptions {
@@ -72,6 +73,8 @@ export interface AppProps {
   updates: null;
   packages: null;
   docker: null;
+  /** `drop`: masaüstüne bırakılan yerel klasör ve sunucuda bırakıldığı yer. */
+  projects: { drop?: { path: string; dir: string } };
   log: null;
 }
 export type AppId = keyof AppProps;
@@ -91,6 +94,8 @@ export interface Desk {
   touch(): void;
   clipboard: { get(): Clipboard | null; set(c: Clipboard | null): void };
   upload(files: LocalFile[], dir: string, sudo: boolean): Promise<void>;
+  /** Yerel klasörden seçilen dosyaları tek arşiv olarak komuta gönderir; başarılıysa true. */
+  uploadFolder(name: string, path: string, files: FolderFile[], command: string): Promise<boolean>;
   download(entry: Pick<Entry, "name" | "kind" | "size">, dir: string, sudo: boolean): Promise<void>;
 }
 

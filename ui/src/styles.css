@@ -434,3 +434,34 @@ pre.command { padding: 10px 12px; max-height: 170px; overflow: auto; border-radi
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 @media (forced-colors: active) { .task.front, .file-row[aria-selected=true], .item.on { outline: 2px solid Highlight; } }
+
+/* ---------- projeler ---------- */
+.mono { font-variation-settings: "MONO" 1, "CASL" 0; }
+select { min-height: 32px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--raised); color: var(--ink); font: inherit; }
+.wizard { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.wizard-body { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 14px; padding: 16px 20px; }
+.wizard-body > * { flex: none; }
+.wizard-body h3 { font-size: 17px; font-weight: 640; }
+.wizard > footer { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 20px; border-top: 1px solid var(--line); }
+.wizard > footer .quiet { margin-right: auto; }
+.wizard .row, .ai .row { flex-wrap: wrap; align-items: end; }
+.wizard .command, .ai .command { max-height: 260px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.steps { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.steps li { display: grid; gap: 6px; }
+.steps h4 { display: flex; align-items: center; gap: 8px; font-weight: 560; }
+.risk { color: var(--amber-ink); }
+.risk > svg { vertical-align: -2px; }
+.wizard summary, .ai summary { width: fit-content; color: var(--accent); }
+.steps details .command { margin-top: 6px; }
+.ai { border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; }
+.ai > summary { font-weight: 560; }
+.ai[open] > summary { margin-bottom: 10px; }
+.ai-ask, .ai-connect { display: grid; gap: 8px; }
+.ai-ask .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ai-ask select { max-width: 260px; }
+.ai .row + .ai-ask, .ai .row + .ai-connect, .ai .advice { margin-top: 10px; }
+.ai .answer { margin-top: 10px; white-space: pre-wrap; max-height: 260px; overflow: auto; }
+.advice ul { padding-left: 18px; list-style: disc; }
+.advice > div { gap: 8px; }
+.project > .ai { margin: 0 14px 8px; }
+.project > .tabs { padding: 0 14px; }

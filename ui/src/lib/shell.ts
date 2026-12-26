@@ -267,3 +267,116 @@ export type Prune = "containers" | "dangling" | "images" | "cache";
 /** Birimler bilerek yok: eski Docker sürümlerinde `volume prune` adlı birimleri de siler. */
 export const prune = (what: Prune) =>
   ({ containers: "docker container prune -f", dangling: "docker image prune -f", images: "docker image prune -a -f", cache: "docker builder prune -f" })[what];
+
+// ------------------------------------------------------------ projeler
+
+/** Her projenin kaydı, betikleri ve kurulum kaydı burada durur; projenin kendi klasörüne bir şey eklenmez. */
+export const projectHome = (home: string, name: string) => `${home}/.terdesk/projects/${name}`;
+export const nodeHome = (home: string) => `${home}/.terdesk/node`;
+export const unitName = (name: string) => `terdesk-${name}`;
+
+/** Projeyi çalıştırmak için sunucuda neler var: Node, Docker, curl, Python, dolu kapılar, alınmış adlar. */
+export const toolbox = (home: string) =>
+  joined(
+    `n=${q(`${nodeHome(home)}/bin/node`)}; [ -x "$n" ] || n=$(command -v node) || ` +
+      `n=$(ls -d "$HOME"/.nvm/versions/node/*/bin/node 2>/dev/null | sort -V | tail -n 1); [ -n "$n" ] && { echo "$n"; "$n" -v; }`,
+    "command -v docker >/dev/null && { docker info >/dev/null 2>&1 && echo ready || echo sudo; docker compose version --short 2>/dev/null; }",
+    "command -v curl; command -v python3 >/dev/null && python3 -V",
+    "ss -ltnH 2>/dev/null",
+    `ls -A ${q(`${home}/.terdesk/projects`)} 2>/dev/null`,
+  );
+
+/** Arşiv önce yan klasöre açılır, ancak tamamı geldiyse yerine konur. Var olan bir şeyin üstüne yazmaz. */
+export const receiveFolder = (dir: string) => {
+  const d = q(dir);
+  return (
+    `if [ -e ${d} ] || [ -L ${d} ]; then echo 'File exists' >&2; exit ${EXIT.exists}; fi; p=${q(`${dir}.terdesk-yarim`)}; ` +
+    `rm -rf -- "$p"; trap 'rm -rf -- "$p"' EXIT; mkdir -p -- "$p" && tar -xzf - -C "$p" --no-same-owner && mv -T -- "$p" ${d}`
+  );
+};
+
+/** Değişen dosyalar. Arşivin tamamı açılmadan çalışan projeye dokunulmaz. */
+export const receiveChanges = (dir: string, state: string) =>
+  `p=${q(`${state}/gelen`)}; rm -rf -- "$p"; trap 'rm -rf -- "$p"' EXIT; mkdir -p -- "$p" && tar -xzf - -C "$p" --no-same-owner && ` +
+  `cp -a --remove-destination -- "$p"/. ${q(`${dir}/`)}`;
+
+/** Yollar girdiden, aralarında NUL ile gelir. */
+export const removeListed = (dir: string) => `cd ${q(dir)} && xargs -0 -r rm -f --`;
+/** Çıktısı gönderim listesiyle aynı biçimdedir: boyut, zaman, yol. Olmayan dosyalar atlanır. */
+export const statListed = (dir: string) => `cd ${q(dir)} && xargs -0 -r stat -c '%s %Y %n' -- 2>/dev/null; true`;
+
+/** Küçük bir kayıt dosyasını girdiden yazar; eksik gelirse eskisi kalır. Yalnızca sahibi okuyabilir. */
+export const writeRecord = (path: string, bytes: number) => {
+  const p = q(path);
+  const t = q(`${path}.yeni`);
+  return `umask 077; mkdir -p -- ${q(dirname(path))} && cat > ${t} && [ "$(stat -c %s -- ${t})" -eq ${bytes} ] && mv -T -- ${t} ${p}`;
+};
+export const readRecord = (path: string) => `cat -- ${q(path)} 2>/dev/null; true`;
+
+/**
+ * Kurulum satırlarını çalıştırır, çıktıyı dosyaya yazar: bağlantı kopsa da sürer ve sonradan okunabilir.
+ * Üst süreç `timeout`: ona gönderilen TERM, başlattığı her şeyi bitirir.
+ */
+export const projectSetup = (state: string, dir: string, lines: string[]) =>
+  `terdesk=${q(state)}; mkdir -p -- "$terdesk" && cd ${q(dir)} || exit 1; rm -f -- "$terdesk/setup.log"; echo "$PPID" > "$terdesk/pid"; ` +
+  `trap 'rm -f -- "$terdesk/pid"' EXIT; trap 'exit 143' TERM; exec > "$terdesk/setup.log" 2>&1\nset -ex\n${lines.join("\n")}`;
+export const setupCancel = (state: string) => `kill -TERM "$(cat -- ${q(`${state}/pid`)})"`;
+export const setupLog = (state: string) => `tail -n 400 -- ${q(`${state}/setup.log`)} 2>/dev/null; true`;
+
+const writeLines = (path: string, lines: string[]) => `printf '%s\n' ${lines.map((l) => `'${l.replaceAll("'", `'\\''`)}'`).join(" ")} > ${q(path)}`;
+export const startScript = (state: string, lines: string[]) => `mkdir -p -- ${q(state)} && ${writeLines(`${state}/start.sh`, lines)}`;
+
+const unitFile = (name: string) => `/etc/systemd/system/${unitName(name)}.service`;
+/** Proje, bağlanan kullanıcının yetkisiyle çalışır; root yalnızca servisi tanıtır. */
+export const installUnit = (name: string, user: string, script: string) =>
+  `${writeLines(unitFile(name), [
+    "[Unit]", `Description=${name} (TerDesk)`, "Wants=network-online.target", "After=network-online.target",
+    // Sürekli çöken proje sonsuza dek yeniden başlatılmaz.
+    "StartLimitIntervalSec=60", "StartLimitBurst=4", "",
+    "[Service]", `User=${user}`, `ExecStart=/bin/sh "${script.replace(/["\\]/g, "\\$&").replaceAll("%", "%%")}"`,
+    "Restart=on-failure", "RestartSec=3", "SuccessExitStatus=143", "",
+    "[Install]", "WantedBy=multi-user.target",
+  ])} && systemctl daemon-reload && systemctl enable -- ${unitName(name)}.service && ${restartUnit(name)}`;
+/** Art arda çöktüğü için durdurulan servis, sayacı sıfırlanmadan yeniden başlamaz. */
+const restartUnit = (name: string) =>
+  `{ systemctl reset-failed -- ${unitName(name)}.service 2>/dev/null; systemctl restart -- ${unitName(name)}.service; }`;
+
+export type ProjectKind = "service" | "compose" | "container";
+/** Durdurulan servis sunucu açılınca da kapalı kalır. */
+export const projectAction = (kind: ProjectKind, action: "start" | "stop" | "restart", name: string) => {
+  const u = unitName(name);
+  if (kind === "service") {
+    return { start: `systemctl enable -- ${u}.service && ${restartUnit(name)}`, stop: `systemctl disable --now -- ${u}.service`, restart: restartUnit(name) }[action];
+  }
+  return kind === "compose" ? `docker compose -p ${u} ${action}` : `docker ${action} ${u}`;
+};
+export const projectLogs = (kind: ProjectKind, name: string) =>
+  kind === "service" ? journal(`${unitName(name)}.service`)
+    : kind === "compose" ? `docker compose -p ${unitName(name)} logs --tail 300 --timestamps --no-color 2>&1`
+      : containerLogs(unitName(name));
+
+/** Çalışan yanı kaldırır; projenin klasörü ve Docker birimleri kalır. */
+export const projectRemove = (kind: ProjectKind, name: string, state: string) =>
+  (kind === "service"
+    ? `systemctl disable --now -- ${unitName(name)}.service; rm -f -- ${unitFile(name)}; systemctl daemon-reload; `
+    : kind === "compose" ? `docker compose -p ${unitName(name)} down && ` : `docker rm -f ${unitName(name)}; `) + `rm -r -- ${q(state)}`;
+
+const HEAVY = ["node_modules", ".git", ".venv", "venv", "__pycache__", ".next", "target"];
+/** Sunucudaki proje dosyaları: boyut ve yol. */
+export const projectFiles = (dir: string) =>
+  `cd ${q(dir)} && find . \\( ${HEAVY.map((n) => `-name ${n}`).join(" -o ")} \\) -prune -o -type f -printf '%s %P\\n' | head -n 2000`;
+export const readSome = (dir: string, paths: string[]) => `cd ${q(dir)} && { ${joined(...paths.map((p) => `head -c 65536 -- ${q(p)}`))}; }`;
+/** Çıktısı yalnızca yapay zekâya gidecek metinden bu değerleri silmek için okunur. */
+export const readEnvFiles = (dirs: string[]) =>
+  `for d in ${dirs.map(q).join(" ")}; do for f in "$d"/.env "$d"/.env.*; do [ -f "$f" ] && { cat -- "$f"; echo; }; done; done; true`;
+
+/** Kayıtlar, süren kurulumlar, servislerin durumu ve hangi servisin hangi kapıyı dinlediği. */
+export const projects = (home: string) =>
+  joined(
+    `cd ${q(`${home}/.terdesk/projects`)} 2>/dev/null || exit 0; for f in */project.json; do [ -f "$f" ] && { cat -- "$f"; echo; }; done`,
+    `for f in */pid; do [ -f "$f" ] && [ -d "/proc/$(cat -- "$f")" ] && echo "\${f%/pid}"; done`,
+    "systemctl list-units --type=service --all --no-pager --no-legend --plain --full 'terdesk-*' 2>/dev/null",
+    "systemctl list-unit-files --type=service --no-pager --no-legend --plain --full 'terdesk-*' 2>/dev/null",
+    "ps -eww -o pid=,cgroup= | grep terdesk-",
+    "ss -ltnpH 2>/dev/null",
+  );

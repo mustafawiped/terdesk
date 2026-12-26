@@ -1,5 +1,5 @@
 import {
-  Activity, ArrowUpCircle, Boxes, Container, FileText, Folder, Image, ListTree, ScrollText, SquareTerminal, type LucideIcon,
+  Activity, ArrowUpCircle, Boxes, Container, FileText, Folder, Image, ListTree, Rocket, ScrollText, SquareTerminal, type LucideIcon,
 } from "lucide-react";
 import { lazy, type ComponentType } from "react";
 import type { AppId, AppProps } from "../desk";
@@ -11,6 +11,7 @@ import { ImageView } from "./ImageView";
 import { Log } from "./Log";
 import { Monitor } from "./Monitor";
 import { Packages } from "./Packages";
+import { Projects } from "./projects/Projects";
 import { Services } from "./Services";
 import { Updates } from "./Updates";
 import { t } from "../i18n";
@@ -26,6 +27,8 @@ export interface AppDef<A extends AppId> {
   title(props: AppProps[A]): string;
   /** Aynı anahtarlı pencere açıksa yenisi açılmaz, o öne gelir. */
   only?(props: AppProps[A]): string;
+  /** Açık pencere öne gelirken yeni bilgileri de alır. */
+  retarget?: boolean;
   /** Görev çubuğunda durur. */
   pinned?: boolean;
   /** Sunucuda bu komut yoksa uygulama gösterilmez. */
@@ -42,6 +45,7 @@ export const APPS: { [A in AppId]: AppDef<A> } = {
   updates: { name: t("Updates"), icon: ArrowUpCircle, size: [820, 620], view: Updates, title: () => t("Updates"), only: () => "", pinned: true, needs: "apt-get" },
   packages: { name: t("Packages"), icon: Boxes, size: [860, 580], view: Packages, title: () => t("Packages"), only: () => "", pinned: true, needs: "apt-get" },
   docker: { name: "Docker", icon: Container, size: [1020, 620], view: Docker, title: () => "Docker", only: () => "", pinned: true, needs: "docker" },
+  projects: { name: t("Projects"), icon: Rocket, size: [1040, 680], view: Projects, title: () => t("Projects"), only: () => "", retarget: true, pinned: true, needs: "systemctl" },
   log: { name: t("Command log"), icon: ScrollText, size: [820, 520], view: Log, title: () => t("Command log"), only: () => "", pinned: true },
   editor: { name: t("Editor"), icon: FileText, size: [860, 600], view: Editor, title: (p) => basename(p.path), only: (p) => p.path },
   image: { name: t("Image"), icon: Image, size: [760, 560], view: ImageView, title: (p) => basename(p.path), only: (p) => p.path },
@@ -49,7 +53,7 @@ export const APPS: { [A in AppId]: AppDef<A> } = {
 
 export const EMPTY_PROPS: { [A in AppId]: () => AppProps[A] } = {
   files: () => ({}), terminal: () => ({}), monitor: () => null, services: () => null, updates: () => null, packages: () => null,
-  docker: () => null, log: () => null, editor: none, image: none,
+  docker: () => null, projects: () => ({}), log: () => null, editor: none, image: none,
 };
 
 export const pinnedApps = (info: ServerInfo) =>

@@ -37,6 +37,7 @@ export type WmAction =
   | { type: "minimize"; id: number }
   | { type: "place"; id: number; rect: Rect }
   | { type: "snap"; id: number; snap: Snap }
+  | { type: "props"; id: number; props: unknown }
   | { type: "title"; id: number; title: string };
 
 export const emptyWm: WmState = { windows: [], nextId: 1, topZ: 0 };
@@ -103,6 +104,8 @@ export function wm(state: WmState, a: WmAction): WmState {
       return edit(a.id, { ...a.rect, w: Math.max(MIN_W, a.rect.w), h: Math.max(MIN_H, a.rect.h), snap: null });
     case "snap":
       return edit(a.id, { snap: a.snap });
+    case "props":
+      return edit(a.id, { props: a.props });
     case "title":
       return state.windows.some((w) => w.id === a.id && w.title !== a.title) ? edit(a.id, { title: a.title }) : state;
   }
