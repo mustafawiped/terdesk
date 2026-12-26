@@ -450,6 +450,8 @@ select { min-height: 32px; padding: 4px 8px; border: 1px solid var(--line); bord
 .steps li { display: grid; gap: 6px; }
 .steps h4 { display: flex; align-items: center; gap: 8px; font-weight: 560; }
 .risk { color: var(--amber-ink); }
+.split-detail header .risk { color: var(--amber-ink); }
+.split-detail header .error { color: var(--danger); }
 .risk > svg { vertical-align: -2px; }
 .wizard summary, .ai summary { width: fit-content; color: var(--accent); }
 .steps details .command { margin-top: 6px; }

@@ -61,6 +61,7 @@ const DATA_RULE =
 
 const SHAPE = `Answer with one JSON object and nothing else:
 {
+  "label": "the framework or language in one or two words, such as Django or Go",
   "summary": "one or two sentences: what this is and how it will run",
   "cause": "what went wrong, in one or two sentences, or empty if nothing has failed yet",
   "can_run": true,
@@ -148,7 +149,7 @@ export interface Situation {
 
 const scrub = (text: string, s: Situation) => {
   let out = redact(text, s.secrets);
-  for (const [from, to] of s.hide) if (from.length > 1) out = out.replaceAll(from, to);
+  for (const [from, to] of s.hide) if (from.length > 3) out = out.replaceAll(from, to);
   return out;
 };
 
@@ -237,7 +238,7 @@ export function parseAdvice(answer: string, now: Recipe | null): Advice {
   // Docker ile çalışan projede yapay zekâ yalnızca nedeni açıklar; komutları TerDesk'in kendi kuralı kurar.
   const docker = now !== null && now.kind !== "service";
   const recipe: Recipe = docker ? now : {
-    kind: "service", label: now?.label || t("AI suggestion"), cwd: cwd && isInside(cwd) ? cwd : "", packages: list(v.packages).filter(isPackage),
+    kind: "service", label: clean(v.label).replace(/\s+/g, " ").slice(0, 30) || now?.label || t("AI suggestion"), cwd: cwd && isInside(cwd) ? cwd : "", packages: list(v.packages).filter(isPackage),
     node: Math.min(Math.max(Math.trunc(Number(v.node)) || 0, 0), 99), setup, start: start[0] ?? "", inner: null,
     port: v.port !== null && Number.isInteger(port) && port > 0 && port < 65536 ? port : null,
   };

@@ -692,7 +692,6 @@ export const tr = {
   "The Dockerfile does not say which port it listens on. Check the port below.": "Dockerfile hangi kapıyı dinlediğini söylemiyor. Aşağıdaki portu kontrol et.",
   "Install Ubuntu packages": "Ubuntu paketlerini kur",
   "Download Node.js {0} to your home folder": "Node.js {0} sürümünü ev klasörüne indir",
-  "from nodejs.org, checked against its published checksum": "nodejs.org adresinden, yayımlanan özetle denetlenerek",
   "Build and start with Docker": "Docker ile derle ve başlat",
   "Set up the project": "Projeyi kur",
   "Write the start script": "Başlatma betiğini yaz",

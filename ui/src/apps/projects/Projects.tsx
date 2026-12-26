@@ -25,27 +25,37 @@ export function Projects({ drop }: AppProps["projects"]) {
   const [fresh, setFresh] = useState<AppProps["projects"]["drop"] | null>(null);
   const [runs, setRuns] = useState<Record<string, Run>>({});
   const running = useRef(new Set<string>());
+  const turn = useRef(0);
+  // Çalıştırma sırasında açılan yetkiyi, daha önce başlamış okumalar da görsün.
+  const allowed = useRef(false);
+  allowed.current ||= admin;
 
   useEffect(() => {
     if (drop) setFresh(drop);
   }, [drop]);
 
   const load = useCallback(async (background = false) => {
+    // Önce başlayan okuma sonra biterse, yeni durumun yerine eskisini yazmasın.
+    const mine = ++turn.current;
     try {
       const o = parseProjects((await win.run(sh.projects(home), { background })).stdout);
       const docker = o.projects.filter((p) => p.kind !== "service");
+      let found: Container[] | null = null;
       if (docker.length) {
         const needsAdmin = docker.some((p) => p.sudo);
         // Pencere kendiliğinden parola sormaz; Docker'ın durumunu görmek isteyen düğmeye basar.
-        if (!needsAdmin || admin) {
+        if (!needsAdmin || allowed.current) {
           const r = await win.run(sh.containers(), { sudo: needsAdmin, background });
-          setContainers(r.code === 0 ? parseContainers(r.stdout) : null);
-        } else setContainers(null);
+          if (r.code === 0) found = parseContainers(r.stdout);
+        }
       }
+      if (mine !== turn.current) return;
+      setContainers(found);
       setView(o);
       setProblem("");
     } catch (e) {
-      if (isCancelled(e)) setAdmin(false);
+      if (mine !== turn.current) return;
+      if (isCancelled(e)) setAdmin((allowed.current = false));
       else setProblem(explain(e));
     }
   }, [win, home, admin]);
@@ -69,13 +79,17 @@ export function Projects({ drop }: AppProps["projects"]) {
     if (running.current.has(p.name)) return;
     running.current.add(p.name);
     guard();
-    if (p.sudo) setAdmin(true);
+    if (p.sudo) setAdmin((allowed.current = true));
+    const show = (r: Run) => setRuns((all) => ({ ...all, [p.name]: r }));
+    let last: Run | null = null;
     try {
-      await runSteps({ desk, win }, steps, (r) => setRuns((all) => ({ ...all, [p.name]: r })));
+      // Son durum, servisin yeni hali okunduktan sonra gösterilir; yoksa bir an eskisi görünürdü.
+      await runSteps({ desk, win }, steps, (r) => (r.error === null ? show(r) : (last = r)));
     } finally {
       running.current.delete(p.name);
       guard();
       await load(true);
+      if (last) show(last);
     }
   }, [desk, win, load, guard]);
 

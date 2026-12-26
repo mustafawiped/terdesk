@@ -5,7 +5,7 @@ import { must, useBusy, useDesk, useWin } from "../../desk";
 import { api, explain, isCancelled } from "../../ipc";
 import { askForFix, askQuestion, parseAdvice, parseEnv, type Advice, type Situation } from "../../lib/ai";
 import {
-  address, changed, compare, mainPort, parseManifest, parseToolbox, pickNode, problem, steps, tellingFiles,
+  address, changed, compare, freePort, mainPort, parseManifest, parseToolbox, pickNode, problem, steps, tellingFiles,
   type Changes, type Folder, type Listening, type Project, type ProjectState, type Recipe, type Stamp, type Step, type Tools,
 } from "../../lib/project";
 import * as sh from "../../lib/shell";
@@ -135,7 +135,8 @@ export function Detail(p: {
     if (!setupFailed) {
       const command = sh.projectLogs(project.kind, project.name);
       let r = await win.run(command, { ...quiet, sudo: project.sudo });
-      if (!docker && /not seeing messages|insufficient permissions/i.test(r.stderr)) r = await win.run(command, { sudo: true });
+      // Projenin kendi yazdıkları yetkisiz de okunur; parola yalnızca hiçbir şey görünmüyorsa istenir.
+      if (!docker && !r.stdout.replace(/^-- .*$/gm, "").trim()) r = await win.run(command, { sudo: true });
       log = r.stdout;
     }
     let folder: Situation["folder"] = null;
@@ -200,7 +201,12 @@ export function Detail(p: {
     );
   }
 
-  const edit = (recipe: Recipe, advice: Advice | null) => attempt(async () => setPanel({ kind: "edit", recipe, advice, tools: await tools() }));
+  const edit = (recipe: Recipe, advice: Advice | null) => attempt(async () => {
+    const box = await tools();
+    // Yapay zekâ kapının başka bir projede olduğunu bilmeyebilir.
+    const free = recipe.port === null || recipe.port === project.port || docker ? recipe.port : freePort(recipe.port, box.busy);
+    setPanel({ kind: "edit", recipe: { ...recipe, port: free }, advice, tools: box });
+  });
   const step = run?.steps[run.at];
 
   return (
@@ -282,14 +288,17 @@ function Questions({ ask }: { ask(question: string): Promise<ReturnType<typeof a
 
 function Update({ changes: c, steps, busy, onBack, onGo }: Extract<Panel, { kind: "update" }> & { busy: boolean; onBack(): void; onGo(replace: boolean): void }) {
   const [replace, setReplace] = useState(false);
+  const held = new Set(replace ? [] : c.clash);
+  const send = c.send.map((f) => f.path).filter((f) => !held.has(f));
+  const remove = c.remove.filter((f) => !held.has(f));
   const list = (names: string[]) => names.slice(0, 12).join("\n") + (names.length > 12 ? `\n${t("{0} more", names.length - 12)}` : "");
   return (
     <>
       <div className="wizard-body">
         <h3>{t("Update the project")}</h3>
-        {c.send.length + c.remove.length === 0 && <p>{t("No file changed since the last time. You can still run the steps again.")}</p>}
-        {c.send.length > 0 && <><p>{plural(c.send.length, "{0} new or changed file is sent:", "{0} new or changed files are sent:")}</p><pre className="command">{list(c.send.map((f) => f.path))}</pre></>}
-        {c.remove.length > 0 && <><p>{plural(c.remove.length, "{0} file you deleted here is deleted on the server too:", "{0} files you deleted here are deleted on the server too:")}</p><pre className="command">{list(c.remove)}</pre></>}
+        {send.length + remove.length + held.size === 0 && <p>{t("No file changed since the last time. You can still run the steps again.")}</p>}
+        {send.length > 0 && <><p>{plural(send.length, "{0} new or changed file is sent:", "{0} new or changed files are sent:")}</p><pre className="command">{list(send)}</pre></>}
+        {remove.length > 0 && <><p>{plural(remove.length, "{0} file you deleted here is deleted on the server too:", "{0} files you deleted here are deleted on the server too:")}</p><pre className="command">{list(remove)}</pre></>}
         {c.clash.length > 0 && (
           <div className="note">
             <div>

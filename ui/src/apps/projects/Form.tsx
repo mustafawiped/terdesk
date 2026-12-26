@@ -1,4 +1,5 @@
 import { TriangleAlert } from "lucide-react";
+import { useEffect, useRef } from "react";
 import type { Advice } from "../../lib/ai";
 import { risks, type Recipe, type Step } from "../../lib/project";
 import { t } from "../../i18n";
@@ -53,7 +54,7 @@ export function Steps({ steps }: { steps: Step[] }) {
   return (
     <ol className="steps">
       {steps.map((s, i) => {
-        const warnings = [...new Set(s.id === "setup" || s.id === "script" ? s.lines.flatMap(risks) : [])];
+        const warnings = [...new Set(s.foreign.flatMap(risks))];
         return (
           <li key={s.id}>
             <h4>{i + 1}. {s.title}{s.sudo && <span className="admin-tag">{t("administrator")}</span>}</h4>
@@ -71,8 +72,11 @@ export function Steps({ steps }: { steps: Step[] }) {
 }
 
 export function AdviceNote({ advice }: { advice: Advice }) {
+  const box = useRef<HTMLDivElement>(null);
+  // Öneri, uzun formun görünmeyen bir yerine düşebiliyor.
+  useEffect(() => box.current!.scrollIntoView({ block: "nearest" }), [advice]);
   return (
-    <div className="note advice">
+    <div ref={box} className="note advice">
       <div>
         {advice.cause && <p><b>{advice.cause}</b></p>}
         {advice.summary && <p>{advice.summary}</p>}

@@ -244,6 +244,8 @@ export interface Step {
   title: string;
   /** Kullanıcının okuyacağı kısa hali; `command` çalışacak metnin tamamıdır. */
   lines: string[];
+  /** Projeden, kullanıcıdan ya da yapay zekâdan gelen satırlar: kalıplara göre bunlar denetlenir. */
+  foreign: string[];
   command: string;
   sudo: boolean;
   timeout: number;
@@ -303,7 +305,7 @@ export function steps(p: Project, on: { home: string; user: string; root: boolea
   const state = sh.projectHome(on.home, p.name);
   const cwd = p.cwd ? `${p.dir}/${p.cwd}` : p.dir;
   const out: Step[] = [];
-  const add = (s: Omit<Step, "sudo" | "timeout"> & Partial<Step>) => out.push({ sudo: false, timeout: 1800, ...s });
+  const add = (s: Pick<Step, "id" | "title" | "lines" | "command"> & Partial<Step>) => out.push({ sudo: false, timeout: 1800, foreign: [], ...s });
   const install = on.tools !== null && pickNode(p, on.tools, on.home).install;
   const docker = p.kind !== "service";
 
@@ -317,19 +319,20 @@ export function steps(p: Project, on: { home: string; user: string; root: boolea
   if (packages.length) {
     const list = [...new Set(packages)].map(sh.q).join(" ");
     const apt = ["apt-get update", `DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=600 install -y ${list}`];
-    add({ id: "packages", title: t("Install Ubuntu packages"), lines: [`apt-get install ${list}`], command: sh.projectSetup(state, "/", apt), sudo: true });
+    const service = packages.includes("docker.io") ? ["systemctl enable --now docker"] : [];
+    add({ id: "packages", title: t("Install Ubuntu packages"), lines: [`apt-get install ${list}`, ...service], command: sh.projectSetup(state, "/", [...apt, ...service]), sudo: true });
   }
-  if (install) add({ id: "node", title: t("Download Node.js {0} to your home folder", NODE_LINE), lines: [t("from nodejs.org, checked against its published checksum")], command: sh.projectSetup(state, on.home, installNode(on.home)) });
+  if (install) add({ id: "node", title: t("Download Node.js {0} to your home folder", NODE_LINE), lines: [`curl -O https://nodejs.org/dist/latest-v${NODE_LINE}.x/…`, "sha256sum -c SHASUMS256.txt"], command: sh.projectSetup(state, on.home, installNode(on.home)) });
 
   const setup = docker ? dockerLines(p, on.env) : p.setup;
   if (setup.length) {
     add({
-      id: "setup", title: docker ? t("Build and start with Docker") : t("Set up the project"), lines: setup,
+      id: "setup", title: docker ? t("Build and start with Docker") : t("Set up the project"), lines: setup, foreign: p.setup,
       command: sh.projectSetup(state, cwd, [...pathLine(p.nodeDir), ...setup]), sudo: docker && p.sudo, timeout: 3600,
     });
   }
   if (!docker) {
-    add({ id: "script", title: t("Write the start script"), lines: startLines(p).slice(1), command: sh.startScript(state, startLines(p)) });
+    add({ id: "script", title: t("Write the start script"), lines: startLines(p).slice(1), foreign: [p.start], command: sh.startScript(state, startLines(p)) });
     add({
       id: "unit", title: t("Run it as a service, also after a reboot"), lines: [`systemctl enable ${sh.unitName(p.name)}`, `systemctl restart ${sh.unitName(p.name)}`],
       command: sh.installUnit(p.name, on.user, `${state}/start.sh`), sudo: true, timeout: 120,

@@ -416,3 +416,26 @@ async fn futures_join<F: Future>(mut all: Vec<std::pin::Pin<Box<F>>>) -> Vec<F::
     .await;
     out.into_iter().map(Option::unwrap).collect()
 }
+
+/// Klasör arşivi sunucuda birebir açılır; yarım kalanı sunucu reddeder ve geride bir şey bırakmaz.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "test sunucusu ister"]
+async fn a_folder_arrives_whole_or_not_at_all() {
+    use crate::folder::{pack, tests::Dir};
+    let s = login(*PORT, "klasor", Box::new(|| {})).await;
+    let big = "satır\n".repeat(300_000);
+    let d = Dir::new("canli", &[(".env", "SIR=1"), ("src/ğüş ı'.js", "x"), ("büyük.txt", &big)]);
+    let files: Vec<String> = [".env", "src/ğüş ı'.js", "büyük.txt"].map(String::from).into();
+    let receive = "rm -rf /tmp/kls; mkdir /tmp/kls && tar -xzf - -C /tmp/kls --no-same-owner";
+    let arrive = async |files: Vec<String>| {
+        let (remote, head) = wrap(receive, None, None);
+        run(&s, remote, head, Source::Folder(pack(d.0.clone(), files)), Sink::Memory(vec![]), |_| {}, std::future::pending()).await
+    };
+    let done = arrive(files.clone()).await.unwrap();
+    check(&done).unwrap();
+    let r = execute(&s, "cd /tmp/kls && stat -c '%a %s %n' .env src/* büyük.txt", false, String::new(), 20).await.unwrap();
+    assert_eq!(r.stdout, format!("600 5 .env\n644 1 src/ğüş ı'.js\n644 {} büyük.txt\n", big.len()));
+
+    let e = arrive(["büyük.txt", "yok"].map(String::from).into()).await.err();
+    assert!(matches!(e, Some(AppError::Other { message }) if message.contains("yok")));
+}

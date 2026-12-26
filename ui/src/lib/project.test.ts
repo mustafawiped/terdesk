@@ -113,6 +113,7 @@ describe("çalıştırma adımları", () => {
     expect(s[2]!.command).toContain("User=ali");
     // Projenin kendi komutları root adımına hiç girmez.
     expect(s[2]!.command).not.toContain("npm");
+    expect(s.flatMap((x) => x.foreign)).toEqual(["npm ci", "npm start"]);
   });
   it("eksik Node, curl ve paketler önce kurulur", () => {
     const bare = { ...tools, node: { dir: "/usr/bin", major: 12 }, curl: false };
@@ -214,10 +215,10 @@ describe("yapay zekâya giden metin", () => {
 });
 
 describe("yapay zekânın yanıtı", () => {
-  const good = { summary: "Flask sitesi", can_run: true, cwd: "./", packages: ["python3-venv", "x; reboot"], node: 0, setup: ["python3 -m venv .venv", ".venv/bin/pip install -r requirements.txt"], start: ".venv/bin/flask run", port: 5000, env: [{ name: "SECRET_KEY", why: "oturum" }, { name: "a b" }], questions: ["Veritabanı nerede?"] };
+  const good = { label: "Flask", summary: "Flask sitesi", can_run: true, cwd: "./", packages: ["python3-venv", "x; reboot"], node: 0, setup: ["python3 -m venv .venv", ".venv/bin/pip install -r requirements.txt"], start: ".venv/bin/flask run", port: 5000, env: [{ name: "SECRET_KEY", why: "oturum" }, { name: "a b" }], questions: ["Veritabanı nerede?"] };
   it("süslü yanıttan nesne ayıklanır, geçersiz paket ve ad düşer", () => {
     const a = ai.parseAdvice(`İşte {öneri}:\n\`\`\`json\n${JSON.stringify(good)}\n\`\`\`\nKolay gelsin }`, null);
-    expect(a.recipe).toMatchObject({ kind: "service", cwd: "", packages: ["python3-venv"], start: ".venv/bin/flask run", port: 5000 });
+    expect(a.recipe).toMatchObject({ kind: "service", label: "Flask", cwd: "", packages: ["python3-venv"], start: ".venv/bin/flask run", port: 5000 });
     expect(a.env).toEqual([{ name: "SECRET_KEY", why: "oturum" }]);
     expect(a.questions).toHaveLength(1);
   });
