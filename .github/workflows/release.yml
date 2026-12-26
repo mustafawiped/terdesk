@@ -31,7 +31,7 @@ jobs:
           New-Item -ItemType Directory out | Out-Null
           Copy-Item "src-tauri/target/release/bundle/nsis/TerDesk_${env:V}_x64-setup.exe" out/
           Copy-Item src-tauri/target/release/terdesk.exe "out/TerDesk_${env:V}_x64-portable.exe"
-          Get-ChildItem out/*.exe | ForEach-Object { "$((Get-FileHash $_).Hash.ToLower())  $($_.Name)" } | Set-Content out/SHA256SUMS.txt
+          (Get-ChildItem out/*.exe | ForEach-Object { "$((Get-FileHash $_).Hash.ToLower())  $($_.Name)`n" }) -join "" | Set-Content out/SHA256SUMS.txt -NoNewline
           Get-Content out/SHA256SUMS.txt
       - uses: actions/upload-artifact@v7
         with:
