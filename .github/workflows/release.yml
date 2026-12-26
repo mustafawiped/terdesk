@@ -1,19 +1,18 @@
-# Builds the installer from a version tag, installs and opens it once, then publishes the release.
+# Builds the installer, installs and opens it once, then publishes the release. Without a version tag it only checks.
 name: Release
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
 permissions:
-  contents: write
-  id-token: write
-  attestations: write
+  contents: read
+defaults:
+  run:
+    shell: pwsh
 jobs:
-  release:
+  build:
     runs-on: windows-latest
     timeout-minutes: 60
-    defaults:
-      run:
-        shell: pwsh
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -22,7 +21,7 @@ jobs:
       - name: Check that the tag matches the app version
         run: |
           $v = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
-          if ("v$v" -ne $env:GITHUB_REF_NAME) { throw "tag $env:GITHUB_REF_NAME, app v$v" }
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and "v$v" -ne $env:GITHUB_REF_NAME) { throw "tag $env:GITHUB_REF_NAME, app v$v" }
           "V=$v" >> $env:GITHUB_ENV
       - run: npm --prefix ui ci
       - run: npm --prefix ui test
@@ -34,27 +33,70 @@ jobs:
           Copy-Item src-tauri/target/release/terdesk.exe "out/TerDesk_${env:V}_x64-portable.exe"
           Get-ChildItem out/*.exe | ForEach-Object { "$((Get-FileHash $_).Hash.ToLower())  $($_.Name)" } | Set-Content out/SHA256SUMS.txt
           Get-Content out/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: files
+          path: out
+
+  try:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: files
+          path: out
       - name: Install it, open it, remove it
         run: |
-          Start-Process "out/TerDesk_${env:V}_x64-setup.exe" -ArgumentList /S -Wait
+          Start-Process (Get-Item out/*-setup.exe).FullName -ArgumentList /S -Wait
           $dir = "$env:LOCALAPPDATA\TerDesk"
-          $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9337'
           $app = Start-Process "$dir\terdesk.exe" -PassThru
-          $title = $null
+          $open = $false
           foreach ($i in 1..60) {
             Start-Sleep 1
-            try { $title = (Invoke-RestMethod http://127.0.0.1:9337/json -TimeoutSec 2).title } catch {}
-            if ($title -contains 'TerDesk') { break }
+            $app.Refresh()
+            if ($app.HasExited) { break }
+            $page = Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" |
+              Where-Object { $_.CommandLine -match 'dev\.mustafawiped\.terdesk' -and $_.CommandLine -match '--type=renderer' }
+            if ($app.MainWindowTitle -eq 'TerDesk' -and $page) { $open = $true; break }
           }
-          if ($title -notcontains 'TerDesk') { throw "the window did not open: $title" }
+          Start-Sleep 5
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $shot = [Drawing.Bitmap]::new($b.Width, $b.Height)
+          [Drawing.Graphics]::FromImage($shot).CopyFromScreen($b.Location, [Drawing.Point]::Empty, $b.Size)
+          $shot.Save("$PWD\window.png")
+          $app.Refresh()
+          "exited: $($app.HasExited), title: $($app.MainWindowTitle), page: $([bool]$page)"
+          if (-not $open -or $app.HasExited) { throw 'the window did not open' }
           Stop-Process -Id $app.Id
           Start-Sleep 2
           Start-Process "$dir\uninstall.exe" -ArgumentList /S -Wait
-          "installed, opened and removed"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: window
+          path: window.png
+
+  publish:
+    if: github.ref_type == 'tag'
+    needs: try
+    runs-on: windows-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: files
+          path: out
       - uses: actions/attest-build-provenance@v4
         with:
           subject-path: out/*.exe
-      - name: Publish
-        env:
+      - env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create $env:GITHUB_REF_NAME (Get-ChildItem out).FullName --title "TerDesk $env:V" --notes-file "docs/releases/$env:GITHUB_REF_NAME.md" --verify-tag
+        run: gh release create $env:GITHUB_REF_NAME (Get-ChildItem out).FullName --title "TerDesk $($env:GITHUB_REF_NAME.TrimStart('v'))" --notes-file "docs/releases/$env:GITHUB_REF_NAME.md" --verify-tag
