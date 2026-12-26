@@ -1,0 +1,82 @@
+# TerDesk
+
+Ubuntu sunucularını SSH üzerinden masaüstü gibi kullanmanı sağlayan Windows uygulaması. Sunucuda bir masaüstü çalışmaz
+ve sunucuya hiçbir şey kurulmaz: her tıklama arkada sıradan bir terminal komutu çalıştırır, TerDesk çıktısını pencereye çevirir.
+
+Her pencerenin altındaki şerit, gördüğün şeyi üreten komutu gösterir. Üstüne basınca komutun tamamını görür, kopyalar ya da
+terminale yazdırırsın.
+
+## Pencereler
+
+| Pencere | Ne yapar | Arkadaki komutlar |
+|---|---|---|
+| Dosyalar | Gezme, kopyalama, taşıma, silme, izinler, yükleme (sürükle bırak), indirme | `find`, `cp`, `mv`, `rm`, `chmod`, `cat`, `tar` |
+| Düzenleyici | Renkli düzenleme, sudo ile kaydetme, başkası değiştirdiyse uyarma | `cat`, `stat` |
+| Terminal | Gerçek kabuk | |
+| Sistem | İşlemci, bellek, ağ, disk, süreçler | `/proc`, `df`, `ps`, `kill` |
+| Servisler | Başlatma, durdurma, açılış ayarı, kayıtlar | `systemctl`, `journalctl` |
+| Güncellemeler | Güvenlik ve sistem güncellemeleri, otomatik güncelleme, yeni Ubuntu sürümü, yeniden başlatma | `apt`, `apt-get`, `dpkg`, `do-release-upgrade`, `systemctl reboot` |
+| Paketler | Arama, kurma, kaldırma | `apt-get`, `apt-cache`, `dpkg-query` |
+| Docker | Kapsayıcılar, imajlar (indirme, başlatma, silme), birimler, ağlar, temizlik | `docker` |
+| Komut günlüğü | Bu oturumda çalışan bütün komutlar | |
+
+Servisler, Güncellemeler, Paketler ve Docker yalnızca sunucuda karşılıkları varsa görünür.
+
+## Güvenlik
+
+- SSH ve sudo parolaları yalnızca bellekte tutulur. Diske, komut satırına ve komut günlüğüne yazılmaz.
+- Sunucu kimlikleri Windows'taki `~/.ssh/known_hosts` dosyasından denetlenir. Yeni sunucuda parmak izini onaylarsın;
+  kimliği değişen, anahtarı başka türde gelen ya da `@revoked` işaretli sunucuya bağlanılmaz.
+- Süresi dolan ya da vazgeçilen komut sunucuda da sonlandırılır. Diskte yer yetmiyorsa var olan dosyanın üstüne yazılmaz.
+- Silme, durdurma ve süreç kapatma gibi işlemler, çalışacak komutu gösterip onay ister.
+- Silinen dosya çöp kutusuna gitmez, geri alınamaz.
+- Kayıtlı sunucular `%APPDATA%\dev.mustafawiped.terdesk\servers.json` içindedir, parola içermez.
+
+## Şimdilik yok
+
+Ara sunucu (ProxyJump), iki adımlı giriş, klasör yükleme, parola hatırlama. 2 MB'tan büyük ve UTF-8 olmayan dosyalar
+düzenleyicide açılmaz. Kullanıcının kabuğu `fish` ise ters bölü içeren dosya adları sorun çıkarabilir.
+
+## Geliştirme
+
+Gerekenler: Rust, Node.js 24, `cargo install tauri-cli --version "^2" --locked`.
+
+```powershell
+npm --prefix ui install
+cargo tauri dev      # geliştirme
+cargo tauri build    # kurulum dosyası: src-tauri/target/release/bundle/nsis
+```
+
+```powershell
+npm --prefix ui test                                  # komut üretici ve çözücü testleri
+cargo test --manifest-path src-tauri/Cargo.toml       # SSH motoru testleri
+```
+
+Kod nerede:
+
+- `src-tauri/src/ssh.rs`: bağlantı, komut çalıştırma, sudo, aktarım, terminal
+- `ui/src/lib/shell.ts`: her eylemin komutu; `ui/src/lib/parse.ts`: çıktıların çözümü
+- `ui/src/desktop/`: pencereler ve görev çubuğu; `ui/src/apps/`: pencerelerin içi
+
+### Gerçek sunucuda deneme
+
+`dev/test-server/baslat.ps1`, Docker'da atılabilir bir Ubuntu kurar (yalnızca `127.0.0.1:2299`). `dev/deneme/ac.ps1` hata ayıklama
+derlemesini ayrı bir veri klasörüyle açar, önce `npm --prefix ui run dev` çalışıyor olmalı. Sonra:
+
+```powershell
+node dev/deneme/baglan.mjs $env:TEMP          # ilk kez: sunucuyu kaydeder
+node dev/deneme/dosyalar.mjs $env:TEMP
+node dev/deneme/uygulamalar.mjs $env:TEMP     # Docker bölümü için sunucuda "selam" adlı bir kapsayıcı gerekir
+node dev/deneme/pencereler.mjs $env:TEMP
+node dev/deneme/docker-guncelleme.mjs $env:TEMP   # aynı "selam" kapsayıcısı ve bekleyen en az bir güncelleme gerekir
+node dev/deneme/guvenlik.mjs $env:TEMP
+```
+
+Bağlantı motorunun canlı testleri (kopan ve donan ağ, dolu oturumlar, değişen kimlik ve sudo parolası) aynı sunucuyu
+kullanır, uygulama penceresi gerekmez:
+
+```powershell
+cargo test --manifest-path src-tauri/Cargo.toml -- --ignored --test-threads=4
+```
+
+Başka bir Ubuntu sürümü için `TERDESK_TEST_BOX` (kapsayıcı adı) ve `TERDESK_TEST_PORT` ayarlanabilir.

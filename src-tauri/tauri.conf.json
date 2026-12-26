@@ -1,0 +1,38 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "TerDesk",
+  "version": "0.1.0",
+  "identifier": "dev.mustafawiped.terdesk",
+  "build": {
+    "devUrl": "http://localhost:1437",
+    "frontendDist": "../ui/dist",
+    "beforeDevCommand": { "script": "npm --prefix ui run dev", "cwd": ".." },
+    "beforeBuildCommand": { "script": "npm --prefix ui run build", "cwd": ".." }
+  },
+  "app": {
+    "windows": [
+      { "label": "main", "title": "TerDesk", "width": 1360, "height": 860, "minWidth": 900, "minHeight": 600, "center": true, "dragDropEnabled": true }
+    ],
+    "security": {
+      "csp": {
+        "default-src": "'self'",
+        "script-src": "'self'",
+        "style-src": "'self' 'unsafe-inline'",
+        "img-src": "'self' data:",
+        "font-src": "'self'",
+        "connect-src": "ipc: http://ipc.localhost",
+        "object-src": "'none'",
+        "base-uri": "'none'",
+        "form-action": "'none'",
+        "frame-ancestors": "'none'"
+      },
+      "dangerousDisableAssetCspModification": ["style-src"],
+      "freezePrototype": false
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.ico"]
+  }
+}

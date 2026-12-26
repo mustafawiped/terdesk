@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-sudo-lock"
+description = "Enables the sudo_lock command without any pre-configured scope."
+commands.allow = ["sudo_lock"]
+
+[[permission]]
+identifier = "deny-sudo-lock"
+description = "Denies the sudo_lock command without any pre-configured scope."
+commands.deny = ["sudo_lock"]

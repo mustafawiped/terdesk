@@ -1,0 +1,24 @@
+[package]
+name = "terdesk"
+version = "0.1.0"
+description = "Ubuntu sunucular için SSH üzerinden çalışan masaüstü"
+authors = ["mustafawiped"]
+edition = "2024"
+publish = false
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+russh = { version = "0.67.1", default-features = false, features = ["ring", "flate2", "cipher-aes-cbc", "cipher-aes-ctr", "cipher-aes-gcm", "kex-dh", "kex-ecdh", "kex-mlkem", "key-ecdsa", "key-rsa", "key-encryption", "hash-sha1"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tokio = { version = "1.55.0", features = ["rt-multi-thread", "sync", "time", "fs", "io-util", "macros"] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true

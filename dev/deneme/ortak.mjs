@@ -1,0 +1,46 @@
+// Çalışan TerDesk penceresine bağlanır (9337 numaralı hata ayıklama kapısı).
+import { execFileSync } from "node:child_process";
+import { createRequire } from "node:module";
+const require = createRequire(new URL("../../ui/package.json", import.meta.url));
+const { chromium } = require("playwright-core");
+
+export async function attach() {
+  const browser = await chromium.connectOverCDP("http://127.0.0.1:9337");
+  const page = browser.contexts()[0].pages()[0];
+  page.setDefaultTimeout(8000);
+  const problems = [];
+  page.on("pageerror", (e) => problems.push(`sayfa hatası: ${e.message}`));
+  page.on("console", (m) => m.type() === "error" && problems.push(`konsol: ${m.text()}`));
+  return { browser, page, problems };
+}
+/** Sayfayı baştan yükler ve kayıtlı test sunucusuna bağlanır. */
+export async function login(page) {
+  // İşletim sisteminin dosya pencereleri ve sürükle-bırak olayı sayfadan sürülemez; yalnız onlar taklit edilir.
+  await page.route(/@tauri-apps_plugin-dialog\.js/, (r) => r.fulfill({
+    contentType: "text/javascript",
+    body: "export const open = async () => window.__sec?.open ?? null; export const save = async () => window.__sec?.save ?? null;",
+  }));
+  await page.route(/@tauri-apps_api_event\.js/, async (r) => {
+    const body = await (await r.fetch()).text();
+    const patched = body.replace(/export\s*\{([^}]*)\}/, (_, names) => "const __l = (e, h, o) => { (window.__olay ??= {})[e] = h; return listen(e, h, o); };\nexport {" + names.replace(/\blisten\b/, "__l as listen") + "}");
+    await r.fulfill({ contentType: "text/javascript", body: patched });
+  });
+  await page.reload();
+  await page.evaluate(() => (window.__sec = {}));
+  await page.locator(".server").first().click();
+  await page.locator("input[type=password]").fill("terdesk-deneme");
+  await page.getByRole("button", { name: "Bağlan", exact: true }).click();
+  await page.locator(".desk-icon").first().waitFor();
+}
+export const ssh = (c) => execFileSync("docker", ["exec", "terdesk-test", "sh", "-c", c], { encoding: "utf8" });
+export const step = async (name, f) => {
+  const only = process.argv[3];
+  if (only && !name.includes(only)) return;
+  try { await f(); } catch (e) { check(name, false, String(e.message).split("\n").slice(0, 3).join(" ")); }
+};
+let failed = 0;
+export function check(name, ok, extra = "") {
+  if (!ok) failed++;
+  console.log(`${ok ? "geçti " : "KALDI "} ${name}${extra !== "" ? `  [${extra}]` : ""}`);
+}
+export const finish = () => process.exit(failed ? 1 : 0);

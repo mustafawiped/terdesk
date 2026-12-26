@@ -1,0 +1,30 @@
+{
+  "identifier": "main",
+  "description": "Ana pencere: TerDesk komutları, olay dinleme ve dosya seçme pencereleri.",
+  "windows": ["main"],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "dialog:allow-open",
+    "dialog:allow-save",
+    "allow-load-profiles",
+    "allow-save-profiles",
+    "allow-ssh-defaults",
+    "allow-connect",
+    "allow-reconnect",
+    "allow-disconnect",
+    "allow-exec",
+    "allow-sudo-status",
+    "allow-sudo-unlock",
+    "allow-sudo-lock",
+    "allow-upload",
+    "allow-download",
+    "allow-cancel-transfer",
+    "allow-local-file-info",
+    "allow-pty-open",
+    "allow-pty-write",
+    "allow-pty-resize",
+    "allow-pty-close",
+    "allow-pty-ack"
+  ]
+}
