@@ -1,0 +1,10 @@
+name: Idea / Öneri
+description: Suggest a feature / Özellik öner
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What do you want to do on your server? / Sunucunda ne yapmak istiyorsun?
+    validations:
+      required: true

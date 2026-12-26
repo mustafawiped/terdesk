@@ -1,0 +1,60 @@
+# Builds the installer from a version tag, installs and opens it once, then publishes the release.
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Check that the tag matches the app version
+        run: |
+          $v = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          if ("v$v" -ne $env:GITHUB_REF_NAME) { throw "tag $env:GITHUB_REF_NAME, app v$v" }
+          "V=$v" >> $env:GITHUB_ENV
+      - run: npm --prefix ui ci
+      - run: npm --prefix ui test
+      - run: npx --yes @tauri-apps/cli@2.13.0 build -- --locked
+      - name: Collect the files
+        run: |
+          New-Item -ItemType Directory out | Out-Null
+          Copy-Item "src-tauri/target/release/bundle/nsis/TerDesk_${env:V}_x64-setup.exe" out/
+          Copy-Item src-tauri/target/release/terdesk.exe "out/TerDesk_${env:V}_x64-portable.exe"
+          Get-ChildItem out/*.exe | ForEach-Object { "$((Get-FileHash $_).Hash.ToLower())  $($_.Name)" } | Set-Content out/SHA256SUMS.txt
+          Get-Content out/SHA256SUMS.txt
+      - name: Install it, open it, remove it
+        run: |
+          Start-Process "out/TerDesk_${env:V}_x64-setup.exe" -ArgumentList /S -Wait
+          $dir = "$env:LOCALAPPDATA\TerDesk"
+          $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9337'
+          $app = Start-Process "$dir\terdesk.exe" -PassThru
+          $title = $null
+          foreach ($i in 1..60) {
+            Start-Sleep 1
+            try { $title = (Invoke-RestMethod http://127.0.0.1:9337/json -TimeoutSec 2).title } catch {}
+            if ($title -contains 'TerDesk') { break }
+          }
+          if ($title -notcontains 'TerDesk') { throw "the window did not open: $title" }
+          Stop-Process -Id $app.Id
+          Start-Sleep 2
+          Start-Process "$dir\uninstall.exe" -ArgumentList /S -Wait
+          "installed, opened and removed"
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: out/*.exe
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create $env:GITHUB_REF_NAME (Get-ChildItem out).FullName --title "TerDesk $env:V" --notes-file "docs/releases/$env:GITHUB_REF_NAME.md" --verify-tag

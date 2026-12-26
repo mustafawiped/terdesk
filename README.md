@@ -1,82 +1,95 @@
+<div align="center">
+
+<img src="src-tauri/icons/icon.png" width="88" alt="">
+
 # TerDesk
 
-Ubuntu sunucularını SSH üzerinden masaüstü gibi kullanmanı sağlayan Windows uygulaması. Sunucuda bir masaüstü çalışmaz
-ve sunucuya hiçbir şey kurulmaz: her tıklama arkada sıradan bir terminal komutu çalıştırır, TerDesk çıktısını pencereye çevirir.
+**A desktop for your Ubuntu server, over plain SSH. Nothing to install on the server.**
 
-Her pencerenin altındaki şerit, gördüğün şeyi üreten komutu gösterir. Üstüne basınca komutun tamamını görür, kopyalar ya da
-terminale yazdırırsın.
+[![Release](https://img.shields.io/github/v/release/mustafawiped/terdesk)](https://github.com/mustafawiped/terdesk/releases/latest)
+[![CI](https://github.com/mustafawiped/terdesk/actions/workflows/ci.yml/badge.svg)](https://github.com/mustafawiped/terdesk/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-## Pencereler
+[**Download for Windows**](https://github.com/mustafawiped/terdesk/releases/latest) · [Türkçe](README.tr.md)
 
-| Pencere | Ne yapar | Arkadaki komutlar |
+![TerDesk in use](docs/demo.gif)
+
+</div>
+
+TerDesk connects to a server over SSH and gives you windows for files, services, updates, packages and Docker.
+There is no agent, no web panel and no open port besides SSH. Every click runs an ordinary shell command,
+and TerDesk turns its output into a window.
+
+**You always see the command.** The strip at the bottom of each window shows what produced the view. Click it to read
+the full command, copy it, or send it to the terminal. It is a GUI you can learn the command line from.
+
+> [!NOTE]
+> The interface is currently in **Turkish only**. An English interface is the most wanted contribution:
+> [see the issue](https://github.com/mustafawiped/terdesk/issues/1).
+
+## What you get
+
+| Window | What it does | Commands behind it |
 |---|---|---|
-| Dosyalar | Gezme, kopyalama, taşıma, silme, izinler, yükleme (sürükle bırak), indirme | `find`, `cp`, `mv`, `rm`, `chmod`, `cat`, `tar` |
-| Düzenleyici | Renkli düzenleme, sudo ile kaydetme, başkası değiştirdiyse uyarma | `cat`, `stat` |
-| Terminal | Gerçek kabuk | |
-| Sistem | İşlemci, bellek, ağ, disk, süreçler | `/proc`, `df`, `ps`, `kill` |
-| Servisler | Başlatma, durdurma, açılış ayarı, kayıtlar | `systemctl`, `journalctl` |
-| Güncellemeler | Güvenlik ve sistem güncellemeleri, otomatik güncelleme, yeni Ubuntu sürümü, yeniden başlatma | `apt`, `apt-get`, `dpkg`, `do-release-upgrade`, `systemctl reboot` |
-| Paketler | Arama, kurma, kaldırma | `apt-get`, `apt-cache`, `dpkg-query` |
-| Docker | Kapsayıcılar, imajlar (indirme, başlatma, silme), birimler, ağlar, temizlik | `docker` |
-| Komut günlüğü | Bu oturumda çalışan bütün komutlar | |
+| Files | Browse, copy, move, delete, permissions, drag-and-drop upload, download | `find`, `cp`, `mv`, `rm`, `chmod`, `tar` |
+| Editor | Syntax colours, save with sudo, warns if someone else changed the file | `cat`, `stat` |
+| Terminal | A real shell | |
+| System | CPU, memory, network, disk, processes | `/proc`, `df`, `ps`, `kill` |
+| Services | Start, stop, enable at boot, logs | `systemctl`, `journalctl` |
+| Updates | Security and system updates, automatic updates, release upgrades, reboot | `apt`, `dpkg`, `do-release-upgrade` |
+| Packages | Search, install, remove | `apt-get`, `apt-cache` |
+| Docker | Containers, images, volumes, networks, cleanup | `docker` |
+| Command log | Every command run in this session | |
 
-Servisler, Güncellemeler, Paketler ve Docker yalnızca sunucuda karşılıkları varsa görünür.
+| | |
+|---|---|
+| ![Docker window](docs/docker.png) | ![Editor window](docs/editor.png) |
+| ![Services window](docs/services.png) | ![System window](docs/system.png) |
 
-## Güvenlik
+## Install
 
-- SSH ve sudo parolaları yalnızca bellekte tutulur. Diske, komut satırına ve komut günlüğüne yazılmaz.
-- Sunucu kimlikleri Windows'taki `~/.ssh/known_hosts` dosyasından denetlenir. Yeni sunucuda parmak izini onaylarsın;
-  kimliği değişen, anahtarı başka türde gelen ya da `@revoked` işaretli sunucuya bağlanılmaz.
-- Süresi dolan ya da vazgeçilen komut sunucuda da sonlandırılır. Diskte yer yetmiyorsa var olan dosyanın üstüne yazılmaz.
-- Silme, durdurma ve süreç kapatma gibi işlemler, çalışacak komutu gösterip onay ister.
-- Silinen dosya çöp kutusuna gitmez, geri alınamaz.
-- Kayıtlı sunucular `%APPDATA%\dev.mustafawiped.terdesk\servers.json` içindedir, parola içermez.
+Get a file from the [latest release](https://github.com/mustafawiped/terdesk/releases/latest):
 
-## Şimdilik yok
+- `TerDesk_x.y.z_x64-setup.exe` installs for the current user, no administrator rights needed.
+- `TerDesk_x.y.z_x64-portable.exe` runs without installing.
 
-Ara sunucu (ProxyJump), iki adımlı giriş, klasör yükleme, parola hatırlama. 2 MB'tan büyük ve UTF-8 olmayan dosyalar
-düzenleyicide açılmaz. Kullanıcının kabuğu `fish` ise ters bölü içeren dosya adları sorun çıkarabilir.
+It runs on 64-bit Windows 10 and 11. The server needs SSH and Ubuntu; it is tested on 24.04 and 26.04.
 
-## Geliştirme
+The files are not code-signed, so SmartScreen may warn you: choose **More info → Run anyway**. They are built by
+[GitHub Actions](.github/workflows/release.yml) from this repository, and you can check that yourself:
 
-Gerekenler: Rust, Node.js 24, `cargo install tauri-cli --version "^2" --locked`.
+```
+gh attestation verify TerDesk_0.1.0_x64-setup.exe --repo mustafawiped/terdesk
+```
 
-```powershell
+## Security
+
+- SSH and sudo passwords stay in memory. They are never written to disk, to a command line or to the command log.
+- Server identities are checked against your own `~/.ssh/known_hosts`. You approve the fingerprint of a new server.
+  TerDesk refuses a server whose key changed, arrives with a different key type, or is marked `@revoked`.
+- A command that times out or is cancelled is also ended on the server.
+- A file is not overwritten when the disk has no room for the new version.
+- Deleting, stopping and killing ask first and show the exact command.
+
+Deleted files do not go to a trash folder. To report a vulnerability, see [SECURITY.md](SECURITY.md).
+
+## Not there yet
+
+An English interface, macOS and Linux builds, jump hosts (ProxyJump), two-factor login, folder upload and saved passwords.
+The editor does not open files over 2 MB or files that are not UTF-8.
+
+## Build it
+
+You need Rust, Node.js 24 and `cargo install tauri-cli --version "^2" --locked`.
+
+```
 npm --prefix ui install
-cargo tauri dev      # geliştirme
-cargo tauri build    # kurulum dosyası: src-tauri/target/release/bundle/nsis
+cargo tauri dev
 ```
 
-```powershell
-npm --prefix ui test                                  # komut üretici ve çözücü testleri
-cargo test --manifest-path src-tauri/Cargo.toml       # SSH motoru testleri
-```
+It is built with [Tauri 2](https://tauri.app), [russh](https://github.com/Eugeny/russh), React, xterm.js and CodeMirror.
+Tests, the code map and a throwaway test server are described in [CONTRIBUTING.md](CONTRIBUTING.md).
 
-Kod nerede:
+## License
 
-- `src-tauri/src/ssh.rs`: bağlantı, komut çalıştırma, sudo, aktarım, terminal
-- `ui/src/lib/shell.ts`: her eylemin komutu; `ui/src/lib/parse.ts`: çıktıların çözümü
-- `ui/src/desktop/`: pencereler ve görev çubuğu; `ui/src/apps/`: pencerelerin içi
-
-### Gerçek sunucuda deneme
-
-`dev/test-server/baslat.ps1`, Docker'da atılabilir bir Ubuntu kurar (yalnızca `127.0.0.1:2299`). `dev/deneme/ac.ps1` hata ayıklama
-derlemesini ayrı bir veri klasörüyle açar, önce `npm --prefix ui run dev` çalışıyor olmalı. Sonra:
-
-```powershell
-node dev/deneme/baglan.mjs $env:TEMP          # ilk kez: sunucuyu kaydeder
-node dev/deneme/dosyalar.mjs $env:TEMP
-node dev/deneme/uygulamalar.mjs $env:TEMP     # Docker bölümü için sunucuda "selam" adlı bir kapsayıcı gerekir
-node dev/deneme/pencereler.mjs $env:TEMP
-node dev/deneme/docker-guncelleme.mjs $env:TEMP   # aynı "selam" kapsayıcısı ve bekleyen en az bir güncelleme gerekir
-node dev/deneme/guvenlik.mjs $env:TEMP
-```
-
-Bağlantı motorunun canlı testleri (kopan ve donan ağ, dolu oturumlar, değişen kimlik ve sudo parolası) aynı sunucuyu
-kullanır, uygulama penceresi gerekmez:
-
-```powershell
-cargo test --manifest-path src-tauri/Cargo.toml -- --ignored --test-threads=4
-```
-
-Başka bir Ubuntu sürümü için `TERDESK_TEST_BOX` (kapsayıcı adı) ve `TERDESK_TEST_PORT` ayarlanabilir.
+[MIT](LICENSE)

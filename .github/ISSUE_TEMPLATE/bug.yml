@@ -1,0 +1,27 @@
+name: Bug / Hata
+description: Something does not work / Bir şey çalışmıyor
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened? / Ne oldu?
+      description: Steps, what you expected, what you saw. Remove server names and addresses. / Sunucu adı ve adreslerini çıkar.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: TerDesk version / sürümü
+    validations:
+      required: true
+  - type: input
+    id: server
+    attributes:
+      label: Server / Sunucu
+      placeholder: Ubuntu 24.04
+  - type: textarea
+    id: command
+    attributes:
+      label: Command from the strip or the command log / Şeritteki ya da günlükteki komut
+      render: shell

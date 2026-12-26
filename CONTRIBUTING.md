@@ -1,0 +1,36 @@
+# Contributing
+
+Issues and pull requests are welcome in English or Turkish. For a large change, open an issue first.
+
+## Run it
+
+You need Rust, Node.js 24 and `cargo install tauri-cli --version "^2" --locked`.
+
+```
+npm --prefix ui install
+cargo tauri dev
+```
+
+## Where things are
+
+- `src-tauri/src/ssh.rs`: connection, running commands, sudo, transfers, terminal
+- `ui/src/lib/shell.ts`: the command behind each action
+- `ui/src/lib/parse.ts`: turning command output into data
+- `ui/src/desktop/`: windows and taskbar
+- `ui/src/apps/`: what is inside each window
+
+## Test it
+
+```
+npm --prefix ui test
+cargo test --manifest-path src-tauri/Cargo.toml
+```
+
+`dev/test-server/baslat.ps1` starts a throwaway Ubuntu in Docker, reachable only from your own computer. The live tests
+use it to check dropped and frozen networks, full sessions, changed host keys and changed sudo passwords:
+
+```
+cargo test --manifest-path src-tauri/Cargo.toml -- --ignored --test-threads=4
+```
+
+The scripts in `dev/deneme/` drive the real window from end to end. [README.tr.md](README.tr.md) lists them.
