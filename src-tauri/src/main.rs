@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod ai;
 mod error;
 mod folder;
 mod profiles;
@@ -10,6 +11,7 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .manage(ssh::Sessions::default())
+        .manage(ai::Ai::default())
         .invoke_handler(tauri::generate_handler![
             profiles::load_profiles,
             profiles::save_profiles,
@@ -35,6 +37,10 @@ fn main() {
             ssh::open_site,
             folder::scan_folder,
             folder::read_folder_texts,
+            ai::ai_connect,
+            ai::ai_ask,
+            ai::ai_cancel,
+            ai::ai_forget,
         ])
         .run(tauri::generate_context!())
         .expect("TerDesk başlatılamadı");

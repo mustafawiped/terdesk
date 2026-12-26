@@ -26,6 +26,10 @@ fn main() {
             "open_site",
             "scan_folder",
             "read_folder_texts",
+            "ai_connect",
+            "ai_ask",
+            "ai_cancel",
+            "ai_forget",
         ]),
     ))
     .expect("tauri-build çalışmadı");
