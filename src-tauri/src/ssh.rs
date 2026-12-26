@@ -27,13 +27,17 @@ use tauri::{
     AppHandle, Emitter, Manager, State,
     ipc::{Channel as IpcChannel, InvokeResponseBody},
 };
+use tauri_plugin_opener::OpenerExt;
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::TcpStream,
     sync::{Mutex, Notify, OwnedSemaphorePermit, RwLock, Semaphore, mpsc, oneshot},
 };
 
-use crate::error::{AppError, Result};
+use crate::{
+    error::{AppError, Result},
+    folder::{Pack, pack},
+};
 
 // OpenSSH bağlantı başına en çok 10 kanal açtırır (MaxSessions). Toplam bunu aşmamalı; sshd biten
 // kanalın yerini hemen boşaltmadığı ve sınır düşürülmüş olabileceği için `open_channel` ayrıca bekler.
@@ -552,6 +556,7 @@ fn wrap(command: &str, sudo: Option<&Sudo>, limit: Option<u64>) -> (String, Vec<
 enum Source {
     Bytes(Vec<u8>),
     File(tokio::fs::File),
+    Folder(Pack),
 }
 
 enum Sink {
@@ -661,6 +666,12 @@ async fn run(
                         writer.data_bytes(buf[..n].to_vec()).await?;
                         done += n as u64;
                         progress(done);
+                    }
+                }
+                Source::Folder(mut pack) => {
+                    while let Some(part) = pack.parts.recv().await {
+                        writer.data_bytes(part?).await?;
+                        progress(pack.read.load(Ordering::Relaxed));
                     }
                 }
             }
@@ -950,15 +961,44 @@ pub async fn upload(
     command: String,
     sudo: bool,
 ) -> Result<()> {
-    let s = state.get(session).await?;
-    let sudo = sudo_for(&s, sudo).await?;
-    let job = Transfer::new(&app, &id);
-    let _slot = job.turn(&s).await?;
-    let source = Source::File(tokio::fs::File::open(&local_path).await?);
-    let (remote, head) = wrap(&command, sudo.as_ref(), None);
-    let report = reporter(&app, &id);
-    let done = run(&s, remote, head, source, Sink::Memory(vec![]), report, job.cancelled()).await?;
-    check_sudo(&s, sudo.as_ref(), &done).await?;
+    let file = async || Ok(Source::File(tokio::fs::File::open(&local_path).await?));
+    send(&app, &*state.get(session).await?, &id, &command, sudo, file).await
+}
+
+/// Klasörün seçilen dosyalarını tek bir sıkıştırılmış arşiv olarak komutun girdisine akıtır.
+/// Yarıda kesilen arşivi sunucudaki `tar` reddeder.
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+pub async fn upload_folder(
+    app: AppHandle,
+    state: State<'_, Sessions>,
+    session: u64,
+    id: String,
+    local_path: String,
+    files: Vec<String>,
+    command: String,
+    sudo: bool,
+) -> Result<()> {
+    let folder = async || Ok(Source::Folder(pack(local_path.into(), files)));
+    send(&app, &*state.get(session).await?, &id, &command, sudo, folder).await
+}
+
+/// `source` sıra gelince açılır: bekleyen bir aktarım dosyaları tutmaz.
+async fn send(
+    app: &AppHandle,
+    s: &Session,
+    id: &str,
+    command: &str,
+    sudo: bool,
+    source: impl AsyncFnOnce() -> Result<Source>,
+) -> Result<()> {
+    let sudo = sudo_for(s, sudo).await?;
+    let job = Transfer::new(app, id);
+    let _slot = job.turn(s).await?;
+    let (remote, head) = wrap(command, sudo.as_ref(), None);
+    let report = reporter(app, id);
+    let done = run(s, remote, head, source().await?, Sink::Memory(vec![]), report, job.cancelled()).await?;
+    check_sudo(s, sudo.as_ref(), &done).await?;
     check(&done)
 }
 
@@ -1027,6 +1067,23 @@ pub fn local_file_info(paths: Vec<String>) -> Result<Vec<LocalFile>> {
             Ok(LocalFile { name, size: meta.len(), is_dir: meta.is_dir(), path })
         })
         .collect()
+}
+
+/// Sunucuda çalışan sitenin kapısına bu bilgisayardan ulaşılıyor mu? Arada güvenlik duvarı olabilir.
+#[tauri::command]
+pub async fn can_reach(host: String, port: u16) -> bool {
+    let open = TcpStream::connect((host_name(&host), port));
+    tokio::time::timeout(ADDRESS_TIMEOUT, open).await.is_ok_and(|r| r.is_ok())
+}
+
+/// Siteyi tarayıcıda açar. Yalnızca web adresleri; başka bir şema bir programı başlatabilirdi.
+#[tauri::command]
+pub fn open_site(app: AppHandle, url: String) -> Result<()> {
+    let ok = reqwest::Url::parse(&url).is_ok_and(|u| matches!(u.scheme(), "http" | "https"));
+    if !ok {
+        return Err(AppError::other("This is not a web address."));
+    }
+    app.opener().open_url(url, None::<&str>).map_err(AppError::other)
 }
 
 // ---------------------------------------------------------------- terminal

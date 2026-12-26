@@ -25,6 +25,11 @@
     "allow-pty-write",
     "allow-pty-resize",
     "allow-pty-close",
-    "allow-pty-ack"
+    "allow-pty-ack",
+    "allow-upload-folder",
+    "allow-can-reach",
+    "allow-open-site",
+    "allow-scan-folder",
+    "allow-read-folder-texts"
   ]
 }

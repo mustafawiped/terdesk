@@ -21,6 +21,11 @@ fn main() {
             "pty_resize",
             "pty_close",
             "pty_ack",
+            "upload_folder",
+            "can_reach",
+            "open_site",
+            "scan_folder",
+            "read_folder_texts",
         ]),
     ))
     .expect("tauri-build çalışmadı");

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-can-reach"
+description = "Enables the can_reach command without any pre-configured scope."
+commands.allow = ["can_reach"]
+
+[[permission]]
+identifier = "deny-can-reach"
+description = "Denies the can_reach command without any pre-configured scope."
+commands.deny = ["can_reach"]
