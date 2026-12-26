@@ -16,6 +16,9 @@ cargo tauri dev
 - `src-tauri/src/ssh.rs`: connection, running commands, sudo, transfers, terminal
 - `ui/src/lib/shell.ts`: the command behind each action
 - `ui/src/lib/parse.ts`: turning command output into data
+- `ui/src/lib/project.ts`: recognising a dropped folder and the steps that run it
+- `ui/src/lib/ai.ts`: what is sent to the AI and how its answer is checked
+- `src-tauri/src/folder.rs`, `src-tauri/src/ai.rs`: packing a local folder, talking to AI providers
 - `ui/src/desktop/`: windows and taskbar
 - `ui/src/apps/`: what is inside each window
 

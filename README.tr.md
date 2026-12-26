@@ -28,9 +28,32 @@ Dosyalar imzalı olmadığı için SmartScreen uyarabilir: **Ek bilgi → Yine d
 | Güncellemeler | Güvenlik ve sistem güncellemeleri, otomatik güncelleme, yeni Ubuntu sürümü, yeniden başlatma | `apt`, `apt-get`, `dpkg`, `do-release-upgrade`, `systemctl reboot` |
 | Paketler | Arama, kurma, kaldırma | `apt-get`, `apt-cache`, `dpkg-query` |
 | Docker | Kapsayıcılar, imajlar (indirme, başlatma, silme), birimler, ağlar, temizlik | `docker` |
+| Projeler | Proje klasörünü bırak, komutları onayla, sunucuda çalışsın; durdurma, yeniden başlatma, kayıtlar, güncelleme | `tar`, `npm`, `systemctl`, `docker` |
 | Komut günlüğü | Bu oturumda çalışan bütün komutlar | |
 
 Servisler, Güncellemeler, Paketler ve Docker yalnızca sunucuda karşılıkları varsa görünür.
+
+## Klasörden proje çalıştırma
+
+Proje klasörünü Windows'tan masaüstüne ya da Projeler penceresine sürükle. TerDesk klasörü okur, nasıl çalışacağını bulur ve
+komutları gösterir. Sen onaylamadan hiçbir şey gönderilmez ve çalışmaz.
+
+- **Hazır kurallar** Node.js (npm, pnpm, yarn; Next.js, Vite, React, Astro, Nuxt), Dockerfile, Docker Compose ve düz HTML projelerini tanır.
+- **Gerisi için istersen yapay zekâ yardım eder:** projeyi okuyup komut önerir, proje çalışmazsa kaydı okuyup düzeltme önerir.
+  Kendi API anahtarını (Claude, OpenAI, Gemini ya da uyumlu bir sağlayıcı) veya kendi bilgisayarındaki [Ollama](https://ollama.com)'yı
+  kullanırsın. Önerileri de aynı onaydan geçer.
+- **Proje TerDesk kapanınca da çalışır:** kendi kullanıcınla çalışan bir systemd servisi ya da kapsayıcı olarak.
+- **Güncelle** yalnızca değişen dosyaları gönderir. Veritabanı dosyası gibi sunucuda da değişmiş bir dosyaya sen istemedikçe dokunmaz.
+
+Her proje çalışmaz: veritabanı, `.env` dosyası ya da ücretli bir hesap isteyen projeye bunları yine sen vermelisin. TerDesk
+anlayabildiğinde söyler. Kapı dinleyen bir proje, o kapıya ulaşabilen herkese açıktır.
+
+**Yapay zekâya ne gider:** dosya adları, `README` ve `package.json` gibi dosyaların metni ya da projenin kaydı. Metnin tamamını
+göndermeden önce okuyabilirsin. `.env` gibi dosyalar hiç gitmez; değerleri ve bilinen anahtar biçimleri kalan metinden de silinir.
+Silme kalıplara göre yapılır, bu yüzden kodunun içine yazılmış gizli bilgi varsa metne kendin de bak.
+
+**Sunucuda ne kalır:** projenin klasörü, `~/.terdesk` içinde küçük bir kayıt ve `terdesk-<ad>` adlı servis ya da kapsayıcı.
+Sunucuda Node.js yoksa ya da eskiyse TerDesk onu `~/.terdesk` içine indirmeyi önerir. **Kaldır** servisi ve kaydı siler.
 
 ## Güvenlik
 
@@ -38,13 +61,14 @@ Servisler, Güncellemeler, Paketler ve Docker yalnızca sunucuda karşılıklar�
 - Sunucu kimlikleri Windows'taki `~/.ssh/known_hosts` dosyasından denetlenir. Yeni sunucuda parmak izini onaylarsın;
   kimliği değişen, anahtarı başka türde gelen ya da `@revoked` işaretli sunucuya bağlanılmaz.
 - Süresi dolan ya da vazgeçilen komut sunucuda da sonlandırılır. Diskte yer yetmiyorsa var olan dosyanın üstüne yazılmaz.
+- Yapay zekâ anahtarı da yalnızca bellekte durur ve şifresiz bağlantıyla gönderilmez. Sen bağlamadıkça hiçbir yapay zekâya ulaşılmaz.
 - Silme, durdurma ve süreç kapatma gibi işlemler, çalışacak komutu gösterip onay ister.
 - Silinen dosya çöp kutusuna gitmez, geri alınamaz.
 - Kayıtlı sunucular `%APPDATA%\dev.mustafawiped.terdesk\servers.json` içindedir, parola içermez.
 
 ## Şimdilik yok
 
-Ara sunucu (ProxyJump), iki adımlı giriş, klasör yükleme, parola hatırlama. 2 MB'tan büyük ve UTF-8 olmayan dosyalar
+Ara sunucu (ProxyJump), iki adımlı giriş, parola hatırlama. 2 MB'tan büyük ve UTF-8 olmayan dosyalar
 düzenleyicide açılmaz. Kullanıcının kabuğu `fish` ise ters bölü içeren dosya adları sorun çıkarabilir.
 
 ## Geliştirme
@@ -66,6 +90,8 @@ Kod nerede:
 
 - `src-tauri/src/ssh.rs`: bağlantı, komut çalıştırma, sudo, aktarım, terminal
 - `ui/src/lib/shell.ts`: her eylemin komutu; `ui/src/lib/parse.ts`: çıktıların çözümü
+- `ui/src/lib/project.ts`: klasörü tanıyan kurallar, çalıştırma adımları; `ui/src/lib/ai.ts`: yapay zekâya giden metin ve yanıtın denetimi
+- `src-tauri/src/folder.rs`: yerel klasörü paketleme; `src-tauri/src/ai.rs`: yapay zekâ sağlayıcıları
 - `ui/src/desktop/`: pencereler ve görev çubuğu; `ui/src/apps/`: pencerelerin içi
 
 ### Gerçek sunucuda deneme
