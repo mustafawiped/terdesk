@@ -153,7 +153,8 @@ legend { padding: 0 0 5px; font-weight: 520; }
 
 /* ---------- masaüstü ---------- */
 .desktop { position: absolute; inset: 0; display: grid; grid-template-rows: 1fr var(--task); }
-.surface { position: relative; overflow: hidden; }
+/* clip: taşan pencereye odaklanınca masaüstü kaymasın. */
+.surface { position: relative; overflow: clip; }
 .home {
   position: absolute; inset: 0; padding: 0 12px 12px; display: grid; grid-auto-flow: column; grid-template-rows: repeat(auto-fill, 98px); grid-auto-columns: 98px;
   gap: 4px; justify-content: start; overflow: hidden;

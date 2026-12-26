@@ -16,6 +16,26 @@ const drag = async (from, to) => {
 const task = (n) => page.locator(`.task[title="${n}"]:visible`);
 const width = await page.evaluate(() => innerWidth);
 
+// Alttan taşan pencereye yazınca tarayıcı masaüstünü kaydırmamalı.
+await step("taşan pencere", async () => {
+  await task("Terminal").click();
+  const w = page.locator("section.win:visible").last();
+  await w.locator(".xterm").waitFor();
+  await page.waitForTimeout(1200);
+  const a = await w.boundingBox();
+  await drag([a.x + 250, a.y + 16], [a.x + 250, 560]);
+  await w.locator(".xterm").click({ position: { x: 60, y: 20 } });
+  await page.keyboard.type("seq 60\n");
+  await page.waitForTimeout(600);
+  await page.keyboard.type("echo deneme");
+  await page.waitForTimeout(800);
+  check("taşan pencere masaüstünü kaydırmıyor", (await page.evaluate(() => Math.max(...[...document.querySelectorAll(".surface")].map((e) => e.scrollTop)))) === 0);
+  await w.locator("header .x").click();
+  const d = page.locator("dialog[open]");
+  if (await d.isVisible()) await d.locator("button").last().click();
+  await w.waitFor({ state: "detached" });
+});
+
 await step("pencere", async () => {
   await task("Komut günlüğü").click();
   const w = page.locator("section.win:visible");
