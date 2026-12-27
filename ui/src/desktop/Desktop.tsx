@@ -171,7 +171,7 @@ export function Desktop(props: {
         id: w.id, app: w.app, title: w.title, front: i === 0 && !w.minimized, minimized: w.minimized,
         path: (w.props as { path?: string } | null)?.path ?? null,
         selected: w.minimized ? [] : [...(body(w.id)?.querySelectorAll<HTMLElement>(".on, [aria-selected=true], [aria-pressed=true]") ?? [])]
-          .slice(0, 6).map((e) => e.innerText.replace(/\s+/g, " ").trim().slice(0, 120)).filter(Boolean),
+          .filter((e) => e.innerText?.trim()).slice(0, 6).map((e) => e.innerText.replace(/\s+/g, " ").trim().slice(0, 120)), // Haritanın çizgileri de seçilir ama yazıları yoktur.
       }));
     };
 

@@ -49,6 +49,8 @@ describe("yol haritası", () => {
     expect(via("https://magaza.test:8443/api/urunler?s=1")).toBe("8443 haproxy c:site n:3999 yanıtsız");
     expect(via("magaza.test:8443/sepet")).toBe("8443 haproxy s:magaza_web");
     expect(via("elle.test/api/1")).toBe("80 nginx l:5000");
+    expect(via("elle.test/api")).toBe("80 nginx l:5000"); // Nginx bunu /api/ adresine yönlendirir.
+    expect(via("elle.test/apiler")).toBe(via("elle.test/"));
     expect(via("baska.test:8443")).toBe("8443 haproxy nginx files:/var/www/html");
     expect(trace(flow, "baska.test:8443")!.unknown).toBe(true);
     expect(via(":8090")).toBe("8090 docker c:selam");

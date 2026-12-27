@@ -11,7 +11,7 @@ export async function attach(lang = "tr") {
   page.setDefaultTimeout(8000);
   if (await page.evaluate((l) => document.documentElement.lang !== l && (localStorage.setItem("terdesk.lang", l), true), lang)) await page.reload();
   const problems = [];
-  page.on("pageerror", (e) => problems.push(`sayfa hatası: ${e.message}`));
+  page.on("pageerror", (e) => problems.push(`sayfa hatası: ${e.message} ${(e.stack ?? "").split("\n").slice(1, 4).join(" ").replace(/https?:\/\/[^/]+/g, "")}`));
   page.on("console", (m) => m.type() === "error" && problems.push(`konsol: ${m.text()}`));
   return { browser, page, problems };
 }

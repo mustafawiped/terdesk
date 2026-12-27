@@ -188,6 +188,17 @@ await step("alan adı", async () => {
   check("alan adı bağlanır", quiet("curl -s --resolve asistan.test:80:127.0.0.1 http://asistan.test/").trim() === "yeni metin", (await card().innerText()).slice(0, 200));
 });
 
+await step("haritada seçim", async () => {
+  await page.locator('.task[title="Yönlendirme"]').click();
+  const map = win("Yönlendirme");
+  await map.locator(".route-ask input").fill("asistan.test/");
+  await map.locator(".route-steps").waitFor();
+  await page.locator('.task[title="Asistan"]').click();
+  await ask("Bu ne?", say("Harita."));
+  check("haritada yol seçiliyken yanıt verir", (await w.locator(".reply").last().innerText()) === "Harita.");
+  await map.getByRole("button", { name: "Kapat", exact: true }).first().click();
+});
+
 await step("hatalı plan", async () => {
   await ask("dene", plan("x", { type: "service", action: "restart", name: "a; id" }), plan("x", { type: "edit_file", path: "/srv/asistan/ayar.conf", old_text: "renk = mavi", new_text: "parola = [hidden]" }),
     plan("x", { type: "command", title: "x", command: "sudo id" }), plan("x", { type: "write_file", path: "/etc/shadow", content: "x" }), say("Olmadı."));

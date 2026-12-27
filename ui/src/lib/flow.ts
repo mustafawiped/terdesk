@@ -377,6 +377,8 @@ function choose(gate: Gate, port: number | null, host: string, path: string): Ho
     const wild = open.find((w) => w.names.some((n) => !n.startsWith("~") && hostFits(n, host))) ?? open.find((w) => w.names.some((n) => hostFits(n, host)));
     const way = exact ?? wild ?? open.find((w) => w.fallback) ?? open[0];
     if (!way) return null;
+    // Nginx, "location /api/" varken /api isteğini kendisi /api/ adresine yönlendirir.
+    if (way.lanes.some((l) => l.target.kind === "proxy" && !l.mod?.startsWith("~") && l.path === `${path}/`) && !way.lanes.some((l) => l.mod === "=" && l.path === path)) path += "/";
     const fits = way.lanes.filter((l) => laneFits(l, path));
     const longest = fits.filter((l) => !l.mod?.startsWith("~")).sort((a, b) => b.path.length - a.path.length)[0];
     const lane = fits.find((l) => l.mod === "=") ?? (longest?.mod === "^~" ? longest : undefined) ?? fits.find((l) => l.mod?.startsWith("~")) ?? longest ?? way.lanes[0];
