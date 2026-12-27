@@ -205,7 +205,8 @@ export function Desktop(props: {
     if (!visible) return;
     const dirAt = (p?: { x: number; y: number }) => {
       if (!p) return null;
-      const el = document.elementFromPoint(p.x / devicePixelRatio, p.y / devicePixelRatio);
+      // Bildirimler kısa süre durur ve bırakılacak yeri örtebilir: altlarındaki yer sayılır.
+      const el = document.elementsFromPoint(p.x / devicePixelRatio, p.y / devicePixelRatio).find((x) => !x.closest(".notices"));
       return el?.closest<HTMLElement>("[data-drop]") ?? null;
     };
     const subs = [

@@ -690,6 +690,7 @@ export const tr = {
   "package.json could not be read. It may be damaged.": "package.json okunamadı. Bozuk olabilir.",
   "{0} only starts helper services, not the project itself. If the project needs them, run that file too.": "{0} projenin kendisini değil, yalnızca yardımcı servisleri başlatıyor. Proje onlara ihtiyaç duyuyorsa o dosyayı da çalıştır.",
   "The Dockerfile does not say which port it listens on. Check the port below.": "Dockerfile hangi kapıyı dinlediğini söylemiyor. Aşağıdaki portu kontrol et.",
+  "The server is installing something else, for example automatic updates. Waiting for it to finish.": "Sunucu şu an başka bir şey kuruyor, örneğin otomatik güncellemeleri. Bitmesi bekleniyor.",
   "Install Ubuntu packages": "Ubuntu paketlerini kur",
   "Download Node.js {0} to your home folder": "Node.js {0} sürümünü ev klasörüne indir",
   "Build and start with Docker": "Docker ile derle ve başlat",

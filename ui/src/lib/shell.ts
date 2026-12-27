@@ -302,8 +302,11 @@ export const receiveChanges = (dir: string, state: string) =>
 
 /** Yollar girdiden, aralarında NUL ile gelir. */
 export const removeListed = (dir: string) => `cd ${q(dir)} && xargs -0 -r rm -f --`;
-/** Çıktısı gönderim listesiyle aynı biçimdedir: boyut, zaman, yol. Olmayan dosyalar atlanır. */
-export const statListed = (dir: string) => `cd ${q(dir)} && xargs -0 -r stat -c '%s %Y %n' -- 2>/dev/null; true`;
+/** Aynısı; boşalan üst klasörleri de kaldırır ki yerlerine dosya konabilsin. İçinde başka dosya kalan klasöre dokunulmaz. */
+export const clearListed = (dir: string) =>
+  `cd ${q(dir)} && xargs -0 -r sh -c 'rm -f -- "$@" || exit; for f; do case $f in */*) rmdir -p --ignore-fail-on-non-empty -- "\${f%/*}" 2>/dev/null;; esac; done; true' sh`;
+/** Çıktısı gönderim listesiyle aynı biçimdedir: boyut, zaman, yol. Olmayan dosyalar ve klasörler (kipi 4 ile başlar) atlanır. */
+export const statListed = (dir: string) => `cd ${q(dir)} && xargs -0 -r stat -c '%f %s %Y %n' -- 2>/dev/null | sed '/^4... /d; s/^[^ ]* //'; true`;
 
 /** Küçük bir kayıt dosyasını girdiden yazar; eksik gelirse eskisi kalır. Yalnızca sahibi okuyabilir. */
 export const writeRecord = (path: string, bytes: number) => {
@@ -320,6 +323,14 @@ export const readRecord = (path: string) => `cat -- ${q(path)} 2>/dev/null; true
 export const projectSetup = (state: string, dir: string, lines: string[]) =>
   `terdesk=${q(state)}; mkdir -p -- "$terdesk" && cd ${q(dir)} || exit 1; rm -f -- "$terdesk/setup.log"; echo "$PPID" > "$terdesk/pid"; ` +
   `trap 'rm -f -- "$terdesk/pid"' EXIT; trap 'exit 143' TERM; exec > "$terdesk/setup.log" 2>&1\nset -ex\n${lines.join("\n")}`;
+/**
+ * Başka bir apt bitene kadar, en çok 10 dakika bekler. Yeni açılan sunucuda otomatik güncelleme çalışıyor olur ve
+ * `DPkg::Lock::Timeout` yalnızca dpkg kilidini bekler; liste ve indirme kilitleri doluysa apt hemen hata verir.
+ */
+export const waitForApt = (told: string) =>
+  "{ set +x; } 2>/dev/null; for i in $(seq 200); do held=; for f in /var/lib/apt/lists/lock /var/cache/apt/archives/lock; do " +
+  'n=$(stat -c %i -- "$f" 2>/dev/null) || continue; if grep -q ":$n " /proc/locks; then held=1; fi; done; if [ -z "$held" ]; then break; fi; ' +
+  `if [ "$i" = 1 ]; then echo ${q(told)}; fi; sleep 3; done; set -x`;
 export const setupCancel = (state: string) => `kill -TERM "$(cat -- ${q(`${state}/pid`)})"`;
 export const setupLog = (state: string) => `tail -n 400 -- ${q(`${state}/setup.log`)} 2>/dev/null; true`;
 
@@ -367,8 +378,9 @@ export const projectFiles = (dir: string) =>
   `cd ${q(dir)} && find . \\( ${HEAVY.map((n) => `-name ${n}`).join(" -o ")} \\) -prune -o -type f -printf '%s %P\\n' | head -n 2000`;
 export const readSome = (dir: string, paths: string[]) => `cd ${q(dir)} && { ${joined(...paths.map((p) => `head -c 65536 -- ${q(p)}`))}; }`;
 /** Çıktısı yalnızca yapay zekâya gidecek metinden bu değerleri silmek için okunur. */
-export const readEnvFiles = (dirs: string[]) =>
-  `for d in ${dirs.map(q).join(" ")}; do for f in "$d"/.env "$d"/.env.*; do [ -f "$f" ] && { cat -- "$f"; echo; }; done; done; true`;
+export const readEnvFiles = (dir: string) =>
+  `find ${q(dir)} \\( ${HEAVY.map((n) => `-name ${n}`).join(" -o ")} \\) -prune -o -type f \\( -iname .env -o -iname '.env.*' -o -iname '*.env' \\) -size -128k ` +
+  `-exec sh -c 'for f; do cat -- "$f"; echo; done' sh {} + 2>/dev/null; true`;
 
 /** Kayıtlar, süren kurulumlar, servislerin durumu ve hangi servisin hangi kapıyı dinlediği. */
 export const projects = (home: string) =>

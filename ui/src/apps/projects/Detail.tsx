@@ -3,7 +3,7 @@ import { open as pickFolder } from "@tauri-apps/plugin-dialog";
 import { useEffect, useState } from "react";
 import { must, useBusy, useDesk, useWin } from "../../desk";
 import { api, explain, isCancelled } from "../../ipc";
-import { askForFix, askQuestion, parseAdvice, parseEnv, type Advice, type Situation } from "../../lib/ai";
+import { askForFix, askQuestion, parseAdvice, parseEnv, redact, type Advice, type Situation } from "../../lib/ai";
 import {
   address, changed, compare, freePort, mainPort, parseManifest, parseToolbox, pickNode, problem, steps, tellingFiles,
   type Changes, type Folder, type Listening, type Project, type ProjectState, type Recipe, type Stamp, type Step, type Tools,
@@ -129,7 +129,7 @@ export function Detail(p: {
   /** Yapay zekâya sorulacak her şey sunucudan yeni okunur. */
   const situation = async (withFiles: boolean): Promise<Situation> => {
     const quiet = { background: true };
-    const secrets = parseEnv((await win.run(sh.readEnvFiles([...new Set([project.dir, runDir])]), quiet)).stdout);
+    const secrets = parseEnv((await win.run(sh.readEnvFiles(project.dir), quiet)).stdout);
     const setup = (await win.run(sh.setupLog(stateDir), quiet)).stdout;
     let log = "";
     if (!setupFailed) {
@@ -153,7 +153,7 @@ export function Detail(p: {
     return {
       project, folder, secrets, os, tools: await tools(),
       state: [STATE[state], run?.error ?? "", port ? `listening on port ${port.port}${port.local ? " (127.0.0.1 only)" : ""}` : "not listening on any port"].filter(Boolean).join("\n"),
-      log: setupFailed ? setup : failed && setup ? `${setup.slice(-2000)}\n--- program log ---\n${log}` : log,
+      log: setupFailed ? setup : failed && setup ? `${redact(setup, secrets).slice(-2000)}\n--- program log ---\n${log}` : log,
       hide: [[home, "~"], [desk.profile.host, "[server]"], [desk.info.hostname, "[server]"]],
     };
   };

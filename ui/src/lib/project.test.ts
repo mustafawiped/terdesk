@@ -121,6 +121,10 @@ describe("çalıştırma adımları", () => {
     const s = p.steps(project, { ...on, tools: bare });
     expect(ids(s)).toEqual(["packages#", "node", "setup", "script", "unit#"]);
     expect(s[0]!.lines).toEqual(["apt-get install python3-venv curl ca-certificates"]);
+    // Yeni açılan sunucuda apt çoğu zaman meşguldür: ilk komuttan önce kilitlerin boşalması beklenir.
+    const wait = s[0]!.command.indexOf("/var/cache/apt/archives/lock");
+    expect(wait).toBeGreaterThan(0);
+    expect(wait).toBeLessThan(s[0]!.command.indexOf("apt-get update"));
     expect(p.startLines(project)).toContain('export PATH=/home/ali/.terdesk/node/bin:"$PATH"');
     expect(p.pickNode(base, tools, on.home)).toEqual({ dir: null, install: false });
   });
@@ -183,6 +187,18 @@ describe("güncelleme", () => {
   });
 });
 
+describe("dosya klasöre dönüşünce", () => {
+  it("yalnızca yeni dosyanın yolunu kapatan silinecekler önce kaldırılır", () => {
+    expect(p.inTheWay(["a/index.js", "b", "c.js"], ["a", "b/x", "b/alt/y", "ab", "bc/z", "eski.txt"])).toEqual(["a", "b/x", "b/alt/y"]);
+    expect(p.inTheWay(["a"], [])).toEqual([]);
+    // Büyük bir klasörün adı değişince iki liste de on binlerce satır olur; karşılaştırma arayüzü dondurmamalı.
+    const many = (dir: string) => Array.from({ length: 40000 }, (_, i) => `${dir}/${i}.js`);
+    const start = performance.now();
+    expect(p.inTheWay(many("yeni"), many("eski"))).toEqual([]);
+    expect(performance.now() - start).toBeLessThan(1500);
+  });
+});
+
 describe("yapay zekâya giden metin", () => {
   const secrets = ai.parseEnv('DB_PASSWORD="çok gizli 1"\nexport API_KEY=abcd # not\nPORT=3000\nMODE=production\n');
   it(".env değerleri okunur", () => {
@@ -211,6 +227,21 @@ describe("yapay zekâya giden metin", () => {
     const { prompt } = ai.askQuestion(s, "nasıl?");
     expect(prompt).toContain("~/site [server] son satır");
     expect(prompt).not.toMatch(/ilk satır|\/home\/ali|10\.1\.2\.3/);
+  });
+  it("sınıra denk gelen gizli değer yarım da gitmez", () => {
+    const value = "Zq7-cok-gizli-uzun-deger-91";
+    const own = [{ name: "DB_PASSWORD", value }];
+    const readme = `${"a".repeat(5989)} ${value} son`;
+    expect(ai.askHowToRun(folder({ "README.md": readme }), { "README.md": readme }, own, tools, "Ubuntu").prompt).not.toContain("Zq7-cok");
+    const log = `${value}${"b".repeat(11990)}`;
+    const s: ai.Situation = { project: base, state: "x", log, folder: null, secrets: own, hide: [], tools, os: "Ubuntu" };
+    expect(ai.askQuestion(s, "?").prompt).not.toContain("deger-91");
+  });
+  it("hata satırındaki gizli değer ve sunucu adresi de silinir", () => {
+    const state = "Failed\nconnect postgres://ali:parola123@10.1.2.3 cok-gizli-deger /home/ali/site";
+    const s: ai.Situation = { project: base, state, log: "", folder: null, secrets: [{ name: "API_KEY", value: "cok-gizli-deger" }], hide: [["/home/ali", "~"], ["10.1.2.3", "[server]"]], tools, os: "Ubuntu" };
+    const { prompt } = ai.askForFix(s);
+    for (const leak of ["cok-gizli-deger", "parola123", "10.1.2.3", "/home/ali"]) expect(prompt).not.toContain(leak);
   });
 });
 

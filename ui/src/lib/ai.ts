@@ -91,6 +91,7 @@ const system = (task: string) =>
   `You help the user of TerDesk, a desktop app that manages an Ubuntu server over SSH. ${task}\n\n${DATA_RULE}\n\nWrite every sentence meant for the user in ${LANGUAGE[lang] ?? "English"}, in plain words.`;
 
 const data = (name: string, text: string) => `<data name="${name.replaceAll('"', "'")}">\n${text.replaceAll("</data>", "<\\/data>")}\n</data>`;
+// Kısaltma gizli bilgiler silindikten sonra yapılır: önce kesilen metinde değerin yarısı kalır ve tanınmazdı.
 const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max)}\n[… ${text.length - max} more characters]` : text);
 /** Günlüğün sonu daha değerlidir. */
 const tail = (text: string, max: number) => (text.length > max ? `[… earlier lines left out]\n${text.slice(-max)}` : text);
@@ -113,7 +114,7 @@ function project(folder: Folder, texts: Texts, secrets: Secret[]): { text: strin
     if (secret.has(path) || left <= 0) continue;
     // Örnek dosyaya gerçek değer yazılmış olabilir: yalnızca adlar gider.
     const example = /(^|\/)\.?env\.\w+$/i.test(path);
-    const body = example ? parseEnv(text).map((e) => `${e.name}=`).join("\n") : redact(clip(text, Math.min(LIMIT.file, left)), secrets);
+    const body = example ? parseEnv(text).map((e) => `${e.name}=`).join("\n") : clip(redact(text, secrets), Math.min(LIMIT.file, left));
     left -= body.length;
     files.push(path);
     out.push(data(path, body));
@@ -157,7 +158,7 @@ const context = (s: Situation) => {
   const p = s.folder && project(s.folder.folder, s.folder.texts, s.secrets);
   return {
     files: p?.files ?? [],
-    text: [data("server", server(s.tools, s.os)), data("how it runs now", scrub(describe(s.project), s)), data("state", s.state), p?.text ?? "", data("log", scrub(tail(s.log, LIMIT.log), s) || "(empty)")].filter(Boolean).join("\n\n"),
+    text: [data("server", server(s.tools, s.os)), data("how it runs now", scrub(describe(s.project), s)), data("state", scrub(s.state, s)), p?.text ?? "", data("log", tail(scrub(s.log, s), LIMIT.log) || "(empty)")].filter(Boolean).join("\n\n"),
   };
 };
 

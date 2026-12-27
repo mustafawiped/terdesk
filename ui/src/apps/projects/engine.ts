@@ -1,7 +1,7 @@
 // Onaylanan adımları yürütür. Burada komut kurulmaz: yalnızca onay ekranında gösterilen adımlar çalışır.
 import { must, type Desk, type WinApi } from "../../desk";
 import { explain, isCancelled } from "../../ipc";
-import { manifest, nextManifest, record, type Changes, type Folder, type Project, type Stamp, type Step } from "../../lib/project";
+import { inTheWay, manifest, nextManifest, record, type Changes, type Folder, type Project, type Stamp, type Step } from "../../lib/project";
 import * as sh from "../../lib/shell";
 import { t } from "../../i18n";
 
@@ -35,8 +35,12 @@ export async function sendChanges(e: Env, p: Project, folder: Folder, old: Map<s
   const state = stateDir(e, p);
   const send = c.send.filter((f) => !held.has(f.path));
   const remove = c.remove.filter((f) => !held.has(f));
+  const first = inTheWay(send.map((f) => f.path), remove);
+  if (first.length) must(await e.win.run(sh.clearListed(p.dir), { stdin: first.map((f) => `${f}\0`).join("") }));
   if (send.length && !(await e.desk.uploadFolder(p.name, folder.path, send, sh.receiveChanges(p.dir, state)))) return false;
-  if (remove.length) must(await e.win.run(sh.removeListed(p.dir), { stdin: remove.map((f) => `${f}\0`).join("") }));
+  // Yolu açılanların yerinde artık yeni dosyalar var; ikinci kez silinmez.
+  const rest = remove.filter((f) => !first.includes(f));
+  if (rest.length) must(await e.win.run(sh.removeListed(p.dir), { stdin: rest.map((f) => `${f}\0`).join("") }));
   await write(e, `${state}/files`, manifest(nextManifest(folder, old, held)));
   return true;
 }

@@ -318,7 +318,7 @@ export function steps(p: Project, on: { home: string; user: string; root: boolea
   }
   if (packages.length) {
     const list = [...new Set(packages)].map(sh.q).join(" ");
-    const apt = ["apt-get update", `DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=600 install -y ${list}`];
+    const apt = [sh.waitForApt(t("The server is installing something else, for example automatic updates. Waiting for it to finish.")), "apt-get update", `DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=600 install -y ${list}`];
     const service = packages.includes("docker.io") ? ["systemctl enable --now docker"] : [];
     add({ id: "packages", title: t("Install Ubuntu packages"), lines: [`apt-get install ${list}`, ...service], command: sh.projectSetup(state, "/", [...apt, ...service]), sudo: true });
   }
@@ -433,6 +433,14 @@ export function compare(folder: Folder, old: Map<string, Stamp>, now: Map<string
   const send = folder.files.filter((f) => !same(f, old.get(f.path)));
   const remove = [...old.keys()].filter((p) => !here.has(p) && now.has(p));
   return { send, remove, clash: [...send.map((f) => f.path), ...remove].filter(touched) };
+}
+
+/** Silineceklerden, gelen bir dosyanın yolunu kapatanlar: dosyayken klasör olmuş ya da tersi. Bunlar önce silinmezse kopyalama durur. */
+export function inTheWay(send: string[], remove: string[]): string[] {
+  const above = (path: string) => path.split("/").slice(0, -1).map((_, i, all) => all.slice(0, i + 1).join("/"));
+  const files = new Set(send);
+  const dirs = new Set(send.flatMap(above));
+  return remove.filter((r) => dirs.has(r) || above(r).some((d) => files.has(d)));
 }
 
 /** Güncellemeden sonraki liste: atlanan dosyalar eski kaydıyla kalır ki sonraki sefer yine sorulsun. */

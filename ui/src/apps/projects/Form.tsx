@@ -74,7 +74,8 @@ export function Steps({ steps }: { steps: Step[] }) {
 export function AdviceNote({ advice }: { advice: Advice }) {
   const box = useRef<HTMLDivElement>(null);
   // Öneri, uzun formun görünmeyen bir yerine düşebiliyor.
-  useEffect(() => box.current!.scrollIntoView({ block: "nearest" }), [advice]);
+  // Süslü ayraç şart: yeni WebView2 burada bir Promise döndürür, React onu temizlik işlevi sanıp çöker.
+  useEffect(() => { box.current!.scrollIntoView({ block: "nearest" }); }, [advice]);
   return (
     <div ref={box} className="note advice">
       <div>
