@@ -52,4 +52,4 @@ cargo test --manifest-path src-tauri/Cargo.toml -- --ignored --test-threads=4
 
 `dev/deneme/gorev_test.py` tests the rules of the security job. It needs Linux; its first lines say how to run it in that Ubuntu.
 
-The scripts in `dev/deneme/` drive the real window from end to end. [README.tr.md](README.tr.md) lists them.
+The scripts in `dev/deneme/` drive the real window from end to end. [docs/gelistirme.md](docs/gelistirme.md) (in Turkish) lists them.
