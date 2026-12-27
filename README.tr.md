@@ -105,6 +105,7 @@ node dev/deneme/dosyalar.mjs $env:TEMP
 node dev/deneme/uygulamalar.mjs $env:TEMP     # Docker bölümü için sunucuda "selam" adlı bir kapsayıcı gerekir
 node dev/deneme/pencereler.mjs $env:TEMP
 node dev/deneme/docker-guncelleme.mjs $env:TEMP   # aynı "selam" kapsayıcısı ve bekleyen en az bir güncelleme gerekir
+node dev/deneme/projeler.mjs $env:TEMP        # yapay zekâ yerine sahte bir sağlayıcı kullanır; ilk seferde sunucuya Node ve Docker kurar
 node dev/deneme/guvenlik.mjs $env:TEMP
 node dev/deneme/ingilizce.mjs $env:TEMP      # İngilizce arayüzde çevrilmemiş ve sığmayan yazı arar
 ```
@@ -116,7 +117,8 @@ kullanır, uygulama penceresi gerekmez:
 cargo test --manifest-path src-tauri/Cargo.toml -- --ignored --test-threads=4
 ```
 
-Başka bir Ubuntu sürümü için `TERDESK_TEST_BOX` (kapsayıcı adı) ve `TERDESK_TEST_PORT` ayarlanabilir.
+Başka bir Ubuntu sürümü için `TERDESK_TEST_BOX` (kapsayıcı adı) ve `TERDESK_TEST_PORT` ayarlanabilir; betikler de bunlara uyar.
+Betiğin ardına yazılan ad yalnızca o adımları çalıştırır: `node dev/deneme/projeler.mjs $env:TEMP yükleme,güncelleme`.
 
 ## Lisans
 

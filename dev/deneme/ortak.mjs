@@ -34,10 +34,13 @@ export async function login(page, connect = "Bağlan") {
   await page.getByRole("button", { name: connect, exact: true }).click();
   await page.locator(".desk-icon").first().waitFor();
 }
-export const ssh = (c) => execFileSync("docker", ["exec", "terdesk-test", "sh", "-c", c], { encoding: "utf8" });
+/** Canlı Rust testleriyle aynı değişkenler: başka adla ya da kapıyla açılmış bir deneme sunucusu için. */
+export const BOX = process.env.TERDESK_TEST_BOX ?? "terdesk-test";
+export const PORT = process.env.TERDESK_TEST_PORT ?? "2299";
+export const ssh = (c) => execFileSync("docker", ["exec", BOX, "sh", "-c", c], { encoding: "utf8" });
 export const step = async (name, f) => {
   const only = process.argv[3];
-  if (only && !name.includes(only)) return;
+  if (only && !only.split(",").some((o) => name.includes(o))) return;
   try { await f(); } catch (e) { check(name, false, String(e.message).split("\n").slice(0, 3).join(" ")); }
 };
 let failed = 0;

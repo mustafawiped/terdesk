@@ -1,9 +1,9 @@
-import { attach, check, finish } from "./ortak.mjs";
+import { attach, check, finish, PORT } from "./ortak.mjs";
 const shots = process.argv[2];
 const { page, problems } = await attach();
 await page.screenshot({ path: `${shots}/1-baglan.png` });
 await page.getByLabel("Sunucu adresi").fill("127.0.0.1");
-await page.getByLabel("Port").fill("2299");
+await page.getByLabel("Port").fill(PORT);
 await page.getByLabel("Kullanıcı").fill("deneme");
 await page.getByLabel("Görünen ad").fill("Test sunucusu");
 await page.getByLabel(/^Parola/).last().fill("yanlis");
