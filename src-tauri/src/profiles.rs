@@ -43,13 +43,16 @@ pub struct SshDefaults {
     pub default_key: String,
 }
 
-fn data_file(app: &AppHandle) -> Result<PathBuf> {
+pub fn data_dir(app: &AppHandle) -> Result<PathBuf> {
     let dir = match std::env::var_os("TERDESK_DATA_DIR") {
         Some(d) => PathBuf::from(d),
         None => app.path().app_data_dir().map_err(AppError::other)?,
     };
     std::fs::create_dir_all(&dir)?;
-    Ok(dir.join("servers.json"))
+    Ok(dir)
+}
+fn data_file(app: &AppHandle) -> Result<PathBuf> {
+    Ok(data_dir(app)?.join("servers.json"))
 }
 
 #[tauri::command]

@@ -1,7 +1,7 @@
-// Yapay zekâ bağlantısının bütün pencerelerde ortak durumu. Anahtar burada tutulmaz: denendikten sonra
-// yalnızca Rust tarafında, bellekte durur. Diske sağlayıcı, adres ve model adı yazılır.
+// Yapay zekâ bağlantısının bütün pencerelerde ortak durumu. Anahtar burada tutulmaz: denendikten sonra yalnızca Rust
+// tarafında durur, istenirse orada şifrelenip saklanır. Buradan diske sağlayıcı, adres ve model adı yazılır.
 import { useSyncExternalStore } from "react";
-import { api, type AiKind } from "./ipc";
+import { api, type AiConnected, type AiKind } from "./ipc";
 import type { Prompt } from "./lib/ai";
 import { t } from "./i18n";
 
@@ -62,17 +62,36 @@ export const useAi = () =>
 /** Metin yazmayan modeller listeyi kalabalıklaştırmasın. */
 const OTHER_WORK = /embed|tts|whisper|audio|image|dall-e|moderation|realtime|transcri|babbage|davinci|imagen|veo|sora|lyria|aqa|robotics/i;
 
-export async function connectAi(provider: Provider, url: string, key: string) {
-  const all = await api.aiConnect(provider.kind, url, key);
+/** Kişi bağlantıyı kestiyse saklanan anahtarla kendiliğinden bağlanılmaz. */
+let paused = false;
+export const autoConnects = () => !paused && !state.connected;
+
+export async function connectAi(provider: Provider, url: string, key: string, remember: boolean) {
+  const r = await api.aiConnect(provider.id, provider.kind, url, key, remember);
+  connected(provider, r);
+  return r;
+}
+let restoring: { id: string; work: Promise<void> } | null = null;
+/** Aynı anda iki pencere isterse tek kez bağlanılır. */
+export function restoreAi(provider: Provider): Promise<void> {
+  if (restoring?.id === provider.id) return restoring.work;
+  const work = api.aiRestore(provider.id).then((r) => connected(provider, r)).finally(() => { restoring = null; });
+  restoring = { id: provider.id, work };
+  return work;
+}
+
+function connected(provider: Provider, { url, models: all }: AiConnected) {
   const chat = all.filter((m) => !OTHER_WORK.test(m));
   const models = chat.length ? chat : all;
   if (!models.length) {
     throw new Error(provider.kind === "ollama" ? t("Ollama has no models yet. Download one first, for example: ollama pull qwen2.5-coder") : t("This provider lists no models."));
   }
   set({ provider: provider.id, url, models, model: [state.model, provider.kind === "anthropic" ? "claude-opus-5-6" : ""].find((m) => models.includes(m)) ?? models[0]!, connected: true });
+  paused = false;
 }
 export const pickModel = (model: string) => set({ model });
 export function forgetAi() {
+  paused = true;
   void api.aiForget();
   set({ connected: false, models: [] });
 }

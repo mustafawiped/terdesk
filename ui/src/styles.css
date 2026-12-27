@@ -547,6 +547,9 @@ select { min-height: 32px; padding: 4px 8px; border: 1px solid var(--line); bord
 .ai-ask, .ai-connect { display: grid; gap: 8px; }
 .ai-ask .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .ai-ask select { max-width: 260px; }
+.ai-connect p svg, .ai-saved svg { vertical-align: -2px; }
+.ai-saved { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ai-saved span { flex: 1 1 240px; }
 .ai .row + .ai-ask, .ai .row + .ai-connect, .ai .advice { margin-top: 10px; }
 .ai .answer { margin-top: 10px; white-space: pre-wrap; max-height: 260px; overflow: auto; }
 .advice ul { padding-left: 18px; list-style: disc; }

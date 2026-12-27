@@ -1,27 +1,65 @@
-import { Sparkles } from "lucide-react";
-import { useState } from "react";
-import { askAi, connectAi, destination, forgetAi, pickModel, PROVIDERS, useAi } from "../../ai";
-import { useBusy } from "../../desk";
+import { LockKeyhole, Sparkles } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { askAi, autoConnects, connectAi, destination, forgetAi, pickModel, PROVIDERS, restoreAi, useAi } from "../../ai";
+import { useBusy, useDesk } from "../../desk";
 import { api, explain, isCancelled } from "../../ipc";
 import type { Prompt } from "../../lib/ai";
 import { t } from "../../i18n";
 
-/** Sağlayıcı seçimi ve anahtar. Anahtar alanı bağlanınca boşalır. */
+/** Sağlayıcı seçimi ve anahtar. Anahtar alanı bağlanınca boşalır. Saklanan bir anahtar varsa kendiliğinden bağlanılır. */
 export function AiConnect({ only }: { only?: string }) {
   const ai = useAi();
+  const desk = useDesk();
   const [provider, setProvider] = useState(PROVIDERS.find((p) => p.id === (only ?? ai.provider))!);
   const [url, setUrl] = useState(only && only !== ai.provider ? provider.url : ai.url);
   const [key, setKey] = useState("");
   const [error, setError] = useState("");
   const [busy, during] = useBusy();
+  const [remember, setRemember] = useState(true);
+  const [saved, setSaved] = useState(false);
+  const [opening, setOpening] = useState(false);
   const local = provider.kind === "ollama";
+
+  const restore = useCallback(async () => {
+    setOpening(true);
+    setError("");
+    try {
+      await restoreAi(provider);
+    } catch (e) {
+      setError(explain(e));
+    }
+    setOpening(false);
+  }, [provider]);
+  useEffect(() => {
+    let gone = false;
+    setSaved(false);
+    void api.aiSaved(provider.id).then((yes) => {
+      if (gone) return;
+      setSaved(yes);
+      if (yes && autoConnects()) void restore();
+    }, () => {});
+    return () => { gone = true; };
+  }, [provider, restore]);
+  const drop = async () => {
+    const ok = await desk.confirm({ title: t("Delete the saved key?"), body: t("It is deleted from this computer and cannot be brought back. The key itself stays valid; to cancel it, use the provider's own page."), action: t("Delete"), danger: true });
+    if (!ok) return;
+    try {
+      await api.aiDeleteKey(provider.id);
+      setSaved(false);
+      setError("");
+    } catch (e) {
+      setError(explain(e));
+    }
+  };
 
   const connect = () =>
     during(async () => {
       setError("");
       try {
-        await connectAi(provider, url, key);
+        const r = await connectAi(provider, url, key, remember);
         setKey("");
+        if (r.notSaved) desk.toast(r.notSaved, "error");
+        else if (r.onChip !== null) desk.toast(r.onChip ? t("The key was saved, locked to this computer's security chip.") : t("The key was saved, encrypted for your Windows account. This computer's security chip could not be used."));
       } catch (e) {
         setError(explain(e));
       }
@@ -29,6 +67,14 @@ export function AiConnect({ only }: { only?: string }) {
 
   return (
     <form className="ai-connect" onSubmit={(e) => { e.preventDefault(); void connect(); }}>
+      {opening ? <p className="muted" role="status"><LockKeyhole size={15} /> {t("Connecting with the saved key…")}</p>
+        : saved && (
+          <div className="ai-saved">
+            <span><LockKeyhole size={15} /> {t("A key for {0} is saved on this computer, encrypted.", provider.name)}</span>
+            <button type="button" className="btn primary" disabled={busy} onClick={() => void restore()}>{t("Use the saved key")}</button>
+            <button type="button" className="btn" disabled={busy} onClick={() => void drop()}>{t("Delete")}</button>
+          </div>
+        )}
       <div className="row">
         {!only && <label>{t("AI provider")}
           <select value={provider.id} onChange={(e) => {
@@ -51,10 +97,11 @@ export function AiConnect({ only }: { only?: string }) {
             <input type="password" autoComplete="off" spellCheck={false} value={key} onChange={(e) => { setKey(e.target.value); setError(""); }} />
           </label>
         )}
-        <button className="btn primary" disabled={busy || !url || (!key && !local && provider.id !== "other")}>{busy ? t("Checking…") : t("Connect")}</button>
+        <button className="btn primary" disabled={busy || opening || !url || (!key && !local && provider.id !== "other")}>{busy ? t("Checking…") : t("Connect")}</button>
       </div>
+      {!local && <label className="check"><input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} /> {t("Remember it on this computer, encrypted")}</label>}
       {error ? <p className="error" role="alert">{error}</p>
-        : <p className="muted">{local ? t("Runs on your own computer; nothing leaves it.") : t("Your own key; the provider bills you. It stays in memory until you close TerDesk and is never written to disk.")}</p>}
+        : <p className="muted">{local ? t("Runs on your own computer; nothing leaves it.") : remember ? t("Your own key; the provider bills you. The saved copy opens only on this computer and only in your Windows account.") : t("Your own key; the provider bills you. It stays in memory until you close TerDesk and is never written to disk.")}</p>}
     </form>
   );
 }

@@ -155,7 +155,11 @@ metinden de silinir. Silme kalıplara göre yapılır, alışılmadık biçimde 
 - Sunucu kimlikleri Windows'taki `~/.ssh/known_hosts` dosyasından denetlenir. Yeni sunucuda parmak izini onaylarsın;
   kimliği değişen, anahtarı başka türde gelen ya da `@revoked` işaretli sunucuya bağlanılmaz.
 - Süresi dolan ya da vazgeçilen komut sunucuda da sonlandırılır. Diskte yer yetmiyorsa var olan dosyanın üstüne yazılmaz.
-- Yapay zekâ anahtarı da yalnızca bellekte durur ve şifresiz bağlantıyla gönderilmez. Sen bağlamadıkça hiçbir yapay zekâya ulaşılmaz.
+- Yapay zekâ anahtarı şifresiz bağlantıyla gönderilmez. TerDesk'in saklamasına izin verirsen iki kez şifrelenir: hem Windows hesabına bağlı
+  olarak, hem de bu bilgisayarın güvenlik yongasından (TPM) hiç çıkmayan bir anahtarla. Dosyanın ya da diskin tamamının kopyası başka yerde
+  açılmaz. Yonga yoksa yalnızca ilki kullanılır ve bu söylenir. Anahtar yalnızca birlikte saklandığı adrese gider. İşareti kaldırırsan
+  yalnızca bellekte durur. Kendi Windows hesabında çalışan bir program ona yine de ulaşabilir; sağlayıcının sayfasında harcama sınırı koy.
+- Sen bağlamadıkça ya da anahtarını saklamadıkça hiçbir yapay zekâya ulaşılmaz.
 - Silme, durdurma ve süreç kapatma gibi işlemler, çalışacak komutu gösterip onay ister.
 - Silinen dosya çöp kutusuna gitmez, geri alınamaz.
 - Kayıtlı sunucular `%APPDATA%\dev.mustafawiped.terdesk\servers.json` içindedir, parola içermez.
@@ -206,6 +210,7 @@ node dev/deneme/yonlendirme.mjs $env:TEMP     # sunucuda nginx, haproxy, docker.
 node dev/deneme/gorunum.mjs $env:TEMP         # görünüm tercihleri; sunucuda bir şey gerekmez
 node dev/deneme/asistan.mjs $env:TEMP         # aynı paketler; Claude yerine sahte bir sağlayıcı kullanır
 node dev/deneme/guvenlik.mjs $env:TEMP
+node dev/deneme/anahtar.mjs $env:TEMP sakla dev/.veri   # sonra TerDesk'i kapatıp aç ve "sakla" yerine "aç" yaz
 node dev/deneme/guvenlik-gorevi.mjs $env:TEMP    # Güvenlik penceresi; Telegram yerine sahtesini kullanır
 node dev/deneme/telegram-emir.mjs $env:TEMP       # Telegram'dan rapor ve iş emri; Telegram'ın ve Claude Code'un sahtesiyle
 node dev/deneme/guvenlik-yukseltme.mjs           # eski PostgreSQL ve Next.js kurup yükseltmeyi ve geri almayı dener; pencere gerekmez, birkaç dakika sürer

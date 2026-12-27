@@ -31,6 +31,9 @@ fn main() {
             "ai_chat",
             "ai_cancel",
             "ai_forget",
+            "ai_saved",
+            "ai_restore",
+            "ai_delete_key",
         ]),
     ))
     .expect("tauri-build çalışmadı");

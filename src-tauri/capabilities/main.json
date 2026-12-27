@@ -36,6 +36,9 @@
     "allow-ai-ask",
     "allow-ai-chat",
     "allow-ai-cancel",
-    "allow-ai-forget"
+    "allow-ai-forget",
+    "allow-ai-saved",
+    "allow-ai-restore",
+    "allow-ai-delete-key"
   ]
 }

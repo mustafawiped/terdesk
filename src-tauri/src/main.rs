@@ -5,6 +5,7 @@ mod error;
 mod folder;
 mod profiles;
 mod ssh;
+mod vault;
 
 fn main() {
     tauri::Builder::default()
@@ -42,6 +43,9 @@ fn main() {
             ai::ai_chat,
             ai::ai_cancel,
             ai::ai_forget,
+            ai::ai_saved,
+            ai::ai_restore,
+            ai::ai_delete_key,
         ])
         .run(tauri::generate_context!())
         .expect("TerDesk başlatılamadı");

@@ -92,6 +92,7 @@ const waiting = () => until(async () => (await w.locator(".plan.waiting").count(
 
 await page.locator('.task[title="Asistan"]').click();
 await w.locator("input[type=password]").fill("sahte-anahtar");
+await w.getByText("Bu bilgisayarda şifreli sakla").click();
 await shot("baglan");
 check("yalnızca Claude önerilir", (await w.locator(".ai-connect select").count()) === 0);
 await w.locator(".ai-connect").getByRole("button").last().click();

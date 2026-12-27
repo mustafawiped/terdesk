@@ -1,26 +1,30 @@
 //! İsteğe bağlı yapay zekâ. Kullanıcının kendi anahtarıyla seçtiği sağlayıcıya ya da bilgisayarındaki Ollama'ya
-//! soru gönderir; asistan ise Claude ile araçlı bir konuşma yürütür. Anahtar yalnızca bellekte durur; arayüze, diske ve hata iletilerine yazılmaz.
+//! soru gönderir; asistan ise Claude ile araçlı bir konuşma yürütür. Anahtar bellekte durur; arayüze ve hata iletilerine yazılmaz.
+//! Diske yalnızca kullanıcı isterse ve şifrelenerek yazılır (vault.rs).
 //! Neyin gönderileceğine arayüz karar verir ve onu kullanıcıya gösterir; burası metne bir şey eklemez.
 
-use std::{sync::Mutex, time::Duration};
+use std::{path::PathBuf, sync::Mutex, time::Duration};
 
 use reqwest::{
     Client, RequestBuilder, Url,
     header::{HeaderMap, HeaderValue},
 };
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use tauri::State;
+use tauri::{AppHandle, State};
 use tokio::sync::Notify;
 
-use crate::error::{AppError, Result};
+use crate::{
+    error::{AppError, Result},
+    profiles, vault,
+};
 
 const MAX_ANSWER: usize = 4 * 1024 * 1024;
 const LIST_TIMEOUT: Duration = Duration::from_secs(20);
 /// Kendi bilgisayarında çalışan bir model yavaş olabilir.
 const ANSWER_TIMEOUT: Duration = Duration::from_secs(10 * 60);
 
-#[derive(Clone, Copy, PartialEq, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Kind {
     Anthropic,
@@ -190,13 +194,98 @@ impl Provider {
     }
 }
 
-/// Anahtarı dener ve kullanılabilecek modelleri döndürür. Yalnızca çalışan anahtar saklanır.
+/// Şifrelenen kayıt. Adres de içindedir: anahtar, arayüz ne derse desin yalnızca birlikte saklandığı adrese gider.
+#[derive(Debug, PartialEq, Serialize, Deserialize)]
+struct Saved {
+    kind: Kind,
+    url: String,
+    key: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Connected {
+    url: String,
+    models: Vec<String>,
+    /// Saklandıysa güvenlik yongasıyla mı; saklanmadıysa boş.
+    on_chip: Option<bool>,
+    /// Bağlanıldı ama saklanamadı.
+    not_saved: Option<String>,
+}
+
+/// `id` arayüzdeki sağlayıcının adı; dosya adına girdiği için yalnızca küçük harf olabilir.
+fn file_name(id: &str) -> Result<String> {
+    if id.is_empty() || id.len() > 20 || !id.bytes().all(|b| b.is_ascii_lowercase()) {
+        return Err(AppError::other("Unknown AI provider."));
+    }
+    Ok(format!("ai-{id}.kilitli"))
+}
+fn key_file(app: &AppHandle, id: &str) -> Result<PathBuf> {
+    Ok(profiles::data_dir(app)?.join(file_name(id)?))
+}
+
+/// Güvenlik yongası saniyeler sürebilir; pencereyi bekletmesin.
+async fn aside<T: Send + 'static>(work: impl FnOnce() -> Result<T> + Send + 'static) -> Result<T> {
+    tauri::async_runtime::spawn_blocking(work).await.map_err(AppError::other)?
+}
+
+/// Anahtarı dener ve kullanılabilecek modelleri döndürür. Yalnızca çalışan anahtar tutulur; diske ancak `remember` ile yazılır.
 #[tauri::command]
-pub async fn ai_connect(state: State<'_, Ai>, kind: Kind, url: String, key: String) -> Result<Vec<String>> {
+pub async fn ai_connect(app: AppHandle, state: State<'_, Ai>, id: String, kind: Kind, url: String, key: String, remember: bool) -> Result<Connected> {
+    let file = key_file(&app, &id)?;
     let provider = Provider::new(kind, &url, &key)?;
     let models = provider.models().await?;
+    let url = provider.base.clone();
     *state.provider.lock().unwrap() = Some(provider);
-    Ok(models)
+    let key = key.trim().to_string();
+    let mut done = Connected { url: url.clone(), models, on_chip: None, not_saved: None };
+    if key.is_empty() {
+        return Ok(done);
+    }
+    let kept = aside(move || {
+        if !remember {
+            // Saklanmasın denen anahtarın eskisi de kalmamalı.
+            return vault::remove(&file).map(|()| None);
+        }
+        let mut text = serde_json::to_vec(&Saved { kind, url, key }).map_err(AppError::other)?;
+        let r = vault::save(&file, &text).map(Some);
+        text.fill(0);
+        r
+    });
+    match kept.await {
+        Ok(on_chip) => done.on_chip = on_chip,
+        Err(AppError::Other { message }) => done.not_saved = Some(message),
+        Err(e) => return Err(e),
+    }
+    Ok(done)
+}
+
+#[tauri::command]
+pub fn ai_saved(app: AppHandle, id: String) -> Result<bool> {
+    Ok(key_file(&app, &id)?.exists())
+}
+
+/// Saklanan anahtarla bağlanır. Anahtarın kendisi arayüze dönmez.
+#[tauri::command]
+pub async fn ai_restore(app: AppHandle, state: State<'_, Ai>, id: String) -> Result<Connected> {
+    let file = key_file(&app, &id)?;
+    let saved = aside(move || {
+        let mut text = vault::open(&file)?;
+        let saved = serde_json::from_slice::<Saved>(&text);
+        text.fill(0);
+        saved.map_err(|_| AppError::other("The saved key could not be opened on this computer. Enter it again."))
+    })
+    .await?;
+    let provider = Provider::new(saved.kind, &saved.url, &saved.key)?;
+    let models = provider.models().await?;
+    *state.provider.lock().unwrap() = Some(provider);
+    Ok(Connected { url: saved.url, models, on_chip: None, not_saved: None })
+}
+
+#[tauri::command]
+pub async fn ai_delete_key(app: AppHandle, id: String) -> Result<()> {
+    let file = key_file(&app, &id)?;
+    aside(move || vault::remove(&file)).await
 }
 
 #[tauri::command]
@@ -333,6 +422,14 @@ mod tests {
         assert!(other(Provider::new(Kind::Anthropic, &base, "x").unwrap().ask("m", "", "").await).contains("cut off"));
         let (base, _) = stand_in("302 Found", json!({})).await;
         assert!(other(Provider::new(Kind::Openai, &base, "x").unwrap().models().await).contains("error 302"));
+    }
+
+    #[test]
+    fn provider_names_cannot_leave_the_folder() {
+        assert_eq!(file_name("claude").unwrap(), "ai-claude.kilitli");
+        for bad in ["", "../x", "a/b", "A", "claude.kilitli"] {
+            assert!(file_name(bad).is_err());
+        }
     }
 
     #[test]

@@ -59,6 +59,13 @@ export interface LocalFile {
 }
 
 export type AiKind = "anthropic" | "openai" | "ollama";
+export interface AiConnected {
+  url: string;
+  models: string[];
+  /** Saklandıysa güvenlik yongasıyla mı; saklanmadıysa null. */
+  onChip: boolean | null;
+  notSaved: string | null;
+}
 
 export function asAppError(e: unknown): AppError {
   if (typeof e === "object" && e !== null && "kind" in e) return e as AppError;
@@ -155,8 +162,11 @@ export const api = {
     invoke<void>("upload_folder", { session, id, localPath, files, command, sudo: false }),
   canReach: (host: string, port: number) => invoke<boolean>("can_reach", { host, port }),
   openSite: (url: string) => invoke<void>("open_site", { url }),
-  /** Kullanılabilecek modelleri döndürür. Anahtar bundan sonra yalnızca Rust tarafında durur. */
-  aiConnect: (kind: AiKind, url: string, key: string) => invoke<string[]>("ai_connect", { kind, url, key }),
+  /** Anahtar bundan sonra yalnızca Rust tarafında durur; `remember` ise şifrelenip diske de yazılır. */
+  aiConnect: (id: string, kind: AiKind, url: string, key: string, remember: boolean) => invoke<AiConnected>("ai_connect", { id, kind, url, key, remember }),
+  aiSaved: (id: string) => invoke<boolean>("ai_saved", { id }),
+  aiRestore: (id: string) => invoke<AiConnected>("ai_restore", { id }),
+  aiDeleteKey: (id: string) => invoke<void>("ai_delete_key", { id }),
   aiAsk: (model: string, system: string, prompt: string) => invoke<string>("ai_ask", { model, system, prompt }),
   /** Claude ile araçlı konuşma: Messages API gövdesi gider, yanıtın kendisi gelir. */
   aiChat: (body: string) => invoke<string>("ai_chat", { body }),

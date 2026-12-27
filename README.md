@@ -185,7 +185,11 @@ gh attestation verify TerDesk_0.2.0_x64-setup.exe --repo mustafawiped/terdesk
   TerDesk refuses a server whose key changed, arrives with a different key type, or is marked `@revoked`.
 - A command that times out or is cancelled is also ended on the server.
 - A file is not overwritten when the disk has no room for the new version.
-- An AI key also stays in memory only, and is never sent over an unencrypted connection. No AI is contacted unless you connect one.
+- An AI key is never sent over an unencrypted connection. If you let TerDesk remember it, it is encrypted twice: for your Windows account, and
+  with a key that never leaves this computer's security chip (TPM), so a copy of the file or of the whole disk does not open elsewhere.
+  Without a chip only the first is used, and TerDesk says so. It goes only to the address it was saved with. Untick the box and it stays in
+  memory. A program running in your own Windows account could still get at it; set a spending limit on the provider's page.
+- No AI is contacted unless you connect one or have saved a key for it.
 - Deleting, stopping and killing ask first and show the exact command.
 
 Deleted files do not go to a trash folder. To report a vulnerability, see [SECURITY.md](SECURITY.md).

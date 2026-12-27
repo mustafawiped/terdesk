@@ -21,6 +21,7 @@ cargo tauri dev
 - `ui/src/lib/flow.ts`, `ui/src/lib/haproxy.ts`, `ui/src/lib/swarm.ts`: joining Nginx, HAProxy, Traefik and Swarm into one path; `ui/src/apps/routes/` draws it
 - `ui/src/lib/assistant.ts`, `ui/src/apps/assistant/`: the assistant's tools, its rules and its conversation loop
 - `ui/src/lib/ai.ts`: what is sent to the AI and how its answer is checked
+- `src-tauri/src/vault.rs`: the encrypted copy of an AI key (Windows account and security chip)
 - `ui/src/lib/guard.py`: the nightly security job that runs on the server (Python standard library only); `ui/src/lib/guard.ts`, `ui/src/apps/guard/`: reading its report and the window
 - `ui/src/lib/bot.py`: the Telegram listener on the server; answers reports, shows the commands of an order and runs them once approved
 - `ui/src/lib/code.ts`, `ui/src/apps/code/`: Claude Code sessions, kept alive on the server in a separate tmux
