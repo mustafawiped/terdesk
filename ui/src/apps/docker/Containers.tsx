@@ -1,4 +1,4 @@
-import { Play, RotateCw, Square, SquareTerminal, Trash2 } from "lucide-react";
+import { Play, RotateCw, Square, SquareTerminal, Trash2, Waypoints } from "lucide-react";
 import { useMemo, useState } from "react";
 import { must, useDesk, usePoll, useWin } from "../../desk";
 import { matches } from "../../lib/format";
@@ -10,6 +10,8 @@ import { t } from "../../i18n";
 
 const DONE = { start: t("started"), stop: t("stopped"), restart: t("restarted"), rm: t("deleted") };
 
+const group = (c?: Container) => c?.project || c?.service || "";
+
 export function Containers() {
   const desk = useDesk();
   const win = useWin();
@@ -19,9 +21,12 @@ export function Containers() {
   const running = d.containers.some((c) => c.state === "running");
   usePoll(async () => setLoads(parseContainerStats(must(await win.run(sh.containerStats(), { sudo: d.admin, background: true })).stdout)), d.pace, running);
 
-  const shown = useMemo(() => d.containers.filter((c) => !filter || [c.name, c.image, c.project].some((t) => matches(t, filter))), [d.containers, filter]);
+  const shown = useMemo(() => d.containers.filter((c) => !filter || [c.name, c.image, c.project, c.service].some((t) => matches(t, filter))), [d.containers, filter]);
   const current = d.containers.find((c) => c.id === d.picked);
   const load = current?.state === "running" ? loads.get(current.id) : undefined;
+
+  /** Bilgisayara açılmış ilk kapı: "0.0.0.0:8080->80/tcp". */
+  const port = Number(/:(\d+)->/.exec(current?.ports ?? "")?.[1]) || null;
 
   const act = (c: Container, action: sh.ContainerAction) =>
     void d.act(sh.container(action, c.name), `${c.name}: ${DONE[action]}`,
@@ -42,11 +47,11 @@ export function Containers() {
             const l = c.state === "running" ? loads.get(c.id) : undefined;
             return (
               <div key={c.id}>
-                {c.project && c.project !== shown[i - 1]?.project && <h4 className="group">{c.project}</h4>}
+                {group(c) && group(c) !== group(shown[i - 1]) && <h4 className="group">{group(c)}{c.service && !c.project && <small> {t("Docker Swarm service")}</small>}</h4>}
                 <button className={`item ${d.picked === c.id ? "on" : ""}`} onClick={() => d.go("containers", c.id)}>
                   <i className={`state ${dot(c.state)}`} />
-                  <span><b>{c.name}</b><small>{c.image}</small></span>
-                  <small className="right">{STATE[c.state] ?? c.state}{l && <><br />{l.cpu}, {l.mem}</>}</small>
+                  <span title={c.name}><b>{c.copy ? t("Copy {0}", c.copy) : c.name}</b><small>{c.image}</small></span>
+                  <small className="right">{STATE[c.state] ?? c.state}{l && <><br />{l.cpu}, {l.mem}</>}{l && <i className="load"><i style={{ translate: `${Math.min(100, Math.max(4, l.busy)) - 100}%` }} /></i>}</small>
                 </button>
               </div>
             );
@@ -55,8 +60,8 @@ export function Containers() {
       </div>
       {current ? (
         <div className="split-detail">
-          <header>
-            <h3>{current.name}</h3>
+          <header key={`h ${current.id}`}>
+            <h3>{current.copy ? t("{0}, copy {1}", current.service, current.copy) : current.name}</h3>
             <p><button className="link" onClick={() => d.go("images", current.imageId)}>{current.image}</button></p>
             <p className="tags">
               <span><i className={`state ${dot(current.state)}`} /> {current.status}</span>
@@ -70,6 +75,7 @@ export function Containers() {
                   <button className="btn" onClick={() => desk.open("terminal", { command: sh.containerShell(current.name, d.admin && !desk.info.root), title: current.name })}><SquareTerminal size={15} /> {t("Open shell")}</button>
                   <button className="btn" disabled={d.busy} onClick={() => act(current, "restart")}><RotateCw size={15} /> {t("Restart")}</button>
                   <button className="btn" disabled={d.busy} onClick={() => act(current, "stop")}><Square size={14} /> {t("Stop")}</button>
+                  {port && <button className="btn" onClick={() => desk.open("routes", { target: { port } })}><Waypoints size={15} /> {t("Connect a domain")}</button>}
                 </>
               ) : (
                 <>

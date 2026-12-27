@@ -1,6 +1,7 @@
 import {
   ArrowLeft, ArrowRight, ArrowUp, ClipboardPaste, Copy, Download, Eye, EyeOff, FilePlus2, FolderPlus, HardDrive, House, Info,
   Pencil, RefreshCw, Scissors, ShieldCheck, SquareTerminal, Trash2, Upload, Folder,
+  CodeXml,
 } from "lucide-react";
 import { open as pickFiles } from "@tauri-apps/plugin-dialog";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type RefObject } from "react";
@@ -10,6 +11,7 @@ import { api, explain, isCancelled, isDenied } from "../ipc";
 import { byName, bytes, matches, when } from "../lib/format";
 import { modeText, parseList, type Entry } from "../lib/parse";
 import * as sh from "../lib/shell";
+import { step as slide } from "../motion";
 import { EntryIcon, Menu, type MenuState } from "../ui";
 import { locale, plural, t } from "../i18n";
 
@@ -70,11 +72,13 @@ export function Files(props: AppProps["files"]) {
       // Aynı klasörün yenilenmesi, şeritte duran asıl komutun (silme, taşıma…) yerini almasın.
       const key = `${admin} ${path}`;
       const again = lastShown.current === key;
+      const deeper = path.length > lastShown.current.length - `${admin} `.length;
       lastShown.current = key;
       const r = await win.run(sh.list(path), { sudo: admin, background: again });
       if (mine !== turn.current) return;
       const found = parseList(r.stdout);
       setEntries(found);
+      if (!again) slide(listEl.current, deeper ? 26 : -26);
       // Tek bir okunamayan öğe yüzünden bütün klasörü hatalı sayma.
       if (r.code !== 0 && found.length === 0) {
         const denied = isDenied(r.stderr);
@@ -238,6 +242,7 @@ export function Files(props: AppProps["files"]) {
         { label: t("Upload files"), icon: Upload, run: () => void upload() },
         { label: t("Paste"), icon: ClipboardPaste, keys: "Ctrl+V", disabled: !desk.clipboard.get(), run: () => void paste() },
         null,
+        { label: t("Open Claude Code here"), icon: CodeXml, run: () => desk.open("code", { dir: path }) },
         { label: t("Open terminal here"), icon: SquareTerminal, run: () => desk.open("terminal", { typed: `cd ${sh.q(path)}` }) },
         { label: t("Refresh"), icon: RefreshCw, keys: "F5", run: () => void load() },
       ],

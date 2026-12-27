@@ -6,6 +6,7 @@ import { byName, matches, when } from "../../lib/format";
 import { parseImageConfig, parseImages, type Container, type DockerImage, type ImageConfig } from "../../lib/parse";
 import * as sh from "../../lib/shell";
 import { dot, useDocker, useListing } from "./shared";
+import { Loading } from "../../ui";
 import { t } from "../../i18n";
 
 export function Images() {
@@ -43,7 +44,7 @@ export function Images() {
   };
 
   if (problem) return <p className="empty">{problem}</p>;
-  if (!data) return <p className="empty">{t("Reading images…")}</p>;
+  if (!data) return <Loading text={t("Reading images…")} />;
   return (
     <div className="split">
       <div className="split-list">

@@ -240,7 +240,7 @@ export function detect(folder: Folder, texts: Texts): Found {
 // ------------------------------------------------------------ çalıştırma adımları
 
 export interface Step {
-  id: "packages" | "node" | "setup" | "script" | "unit";
+  id: string;
   title: string;
   /** Kullanıcının okuyacağı kısa hali; `command` çalışacak metnin tamamıdır. */
   lines: string[];
@@ -249,6 +249,12 @@ export interface Step {
   command: string;
   sudo: boolean;
   timeout: number;
+  /** Komutun girdisi; onayda ayrı bir kutuda gösterilir. */
+  stdin?: string;
+  /** Onayda komutun yerine gösterilecek içerik, örneğin dosyadaki değişiklik. */
+  content?: string;
+  /** Geri dönüşü olmayan ya da dikkat isteyen sonuç. */
+  warning?: string;
 }
 
 const NODE_LINE = "24";

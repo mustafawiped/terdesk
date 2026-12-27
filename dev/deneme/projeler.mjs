@@ -1,10 +1,11 @@
 // Projeler: klasörü bırakmak, onay, çalıştırma, durdurma, güncelleme, hata ve yapay zekâ önerisi, kaldırma.
 // Yapay zekâ bu bilgisayarda çalışan sahte bir sağlayıcıdır; ona giden metin ayrıca denetlenir.
+import { execFileSync } from "node:child_process";
 import { createServer } from "node:http";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { attach, check, finish, login, ssh, step } from "./ortak.mjs";
+import { attach, BOX, check, finish, login, ssh, step } from "./ortak.mjs";
 const shots = process.argv[2];
 const { page, problems } = await attach();
 
@@ -84,7 +85,15 @@ const settle = async (want, ms = 240000) => {
   }, ms);
   return (await state()) === want;
 };
-const get = async (port) => { try { return await (await fetch(`http://127.0.0.1:${port}/`, { signal: AbortSignal.timeout(2000) })).text(); } catch { return ""; } };
+/** Kapı bu bilgisayara açılmışsa buradan, açılmamışsa sunucunun içinden ama dış adresiyle sorulur: yalnız kendine açılan proje yanıt vermez. */
+const get = async (port) => {
+  if (!published.includes(`:${port}->`)) return quiet(`curl -s -m 2 "http://$(hostname -I | cut -d' ' -f1):${port}/"`);
+  try { return await (await fetch(`http://127.0.0.1:${port}/`, { signal: AbortSignal.timeout(2000) })).text(); } catch { return ""; }
+};
+const published = execFileSync("docker", ["ps", "--filter", `name=^${BOX}$`, "--format", "{{.Ports}}"], { encoding: "utf8" });
+// Projeler 3000'den başlayarak kapı alır; orada başka denemenin kapsayıcısı varsa betik boyunca durur.
+const inTheWay = quiet("docker ps --filter publish=3000 --format '{{.Names}}'").split("\n").filter(Boolean);
+if (inTheWay.length) ssh(`docker stop ${inTheWay.join(" ")}`);
 const log = () => w.locator(".log-view pre").textContent();
 const pid = (name) => quiet(`systemctl show -p MainPID --value terdesk-${name}`).trim();
 
@@ -246,5 +255,6 @@ await step("kaldırma", async () => {
 
 check("hata yok", problems.length === 0, problems.join(" ; "));
 ai.close();
+if (inTheWay.length) quiet(`docker start ${inTheWay.join(" ")}`);
 rmSync(root, { recursive: true, force: true });
 finish();

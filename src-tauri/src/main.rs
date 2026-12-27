@@ -39,6 +39,7 @@ fn main() {
             folder::read_folder_texts,
             ai::ai_connect,
             ai::ai_ask,
+            ai::ai_chat,
             ai::ai_cancel,
             ai::ai_forget,
         ])

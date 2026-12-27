@@ -1,4 +1,4 @@
-import { FolderUp, ShieldCheck } from "lucide-react";
+import { Folder, FolderUp, Rocket, ShieldCheck, SquareTerminal } from "lucide-react";
 import { open as pickFolder } from "@tauri-apps/plugin-dialog";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { must, useDesk, useLive, usePoll, useWin, type AppProps } from "../../desk";
@@ -6,6 +6,7 @@ import { explain, isCancelled } from "../../ipc";
 import { parseContainers, type Container } from "../../lib/parse";
 import { mainPort, parseProjects, stateOf, type Overview, type Project, type Step } from "../../lib/project";
 import * as sh from "../../lib/shell";
+import { Loading } from "../../ui";
 import { t } from "../../i18n";
 import { Detail, rememberFolder } from "./Detail";
 import { runSteps, sendProject, type Run } from "./engine";
@@ -138,10 +139,13 @@ export function Projects({ drop }: AppProps["projects"]) {
 
   if (fresh) return <NewProject key={fresh.path} path={fresh.path} parent={fresh.dir} onLaunch={launch} onClose={() => setFresh(null)} />;
   if (problem && !view) return <div className="empty"><p>{problem}</p><button className="btn" onClick={() => void load()}>{t("Try again")}</button></div>;
-  if (!view) return <p className="empty">{t("Reading projects…")}</p>;
+  if (!view) return <Loading text={t("Reading projects…")} />;
   if (view.projects.length === 0) {
     return (
-      <div className="empty" data-drop={home}>
+      <div className="empty drop-zone" data-drop={home}>
+        <div className="drop-road" aria-hidden="true">
+          <i><Folder size={30} /></i><b /><i><SquareTerminal size={30} /></i><b /><i className="lit"><Rocket size={30} /></i>
+        </div>
         <p>{t("Drag a project folder here from Windows. TerDesk works out how to run it and shows you the commands first.")}</p>
         <button className="btn primary" onClick={() => void choose()}><FolderUp size={16} /> {t("Choose a folder")}</button>
       </div>

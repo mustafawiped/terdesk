@@ -17,7 +17,13 @@ cargo tauri dev
 - `ui/src/lib/shell.ts`: the command behind each action
 - `ui/src/lib/parse.ts`: turning command output into data
 - `ui/src/lib/project.ts`: recognising a dropped folder and the steps that run it
+- `ui/src/lib/nginx.ts`: reading and changing Nginx settings
+- `ui/src/lib/flow.ts`, `ui/src/lib/haproxy.ts`, `ui/src/lib/swarm.ts`: joining Nginx, HAProxy, Traefik and Swarm into one path; `ui/src/apps/routes/` draws it
+- `ui/src/lib/assistant.ts`, `ui/src/apps/assistant/`: the assistant's tools, its rules and its conversation loop
 - `ui/src/lib/ai.ts`: what is sent to the AI and how its answer is checked
+- `ui/src/lib/guard.py`: the nightly security job that runs on the server (Python standard library only); `ui/src/lib/guard.ts`, `ui/src/apps/guard/`: reading its report and the window
+- `ui/src/lib/bot.py`: the Telegram listener on the server; answers reports, shows the commands of an order and runs them once approved
+- `ui/src/lib/code.ts`, `ui/src/apps/code/`: Claude Code sessions, kept alive on the server in a separate tmux
 - `src-tauri/src/folder.rs`, `src-tauri/src/ai.rs`: packing a local folder, talking to AI providers
 - `ui/src/desktop/`: windows and taskbar
 - `ui/src/apps/`: what is inside each window
@@ -42,5 +48,7 @@ use it to check dropped and frozen networks, full sessions, changed host keys an
 ```
 cargo test --manifest-path src-tauri/Cargo.toml -- --ignored --test-threads=4
 ```
+
+`dev/deneme/gorev_test.py` tests the rules of the security job. It needs Linux; its first lines say how to run it in that Ubuntu.
 
 The scripts in `dev/deneme/` drive the real window from end to end. [README.tr.md](README.tr.md) lists them.

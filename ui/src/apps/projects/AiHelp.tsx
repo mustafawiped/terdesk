@@ -7,10 +7,10 @@ import type { Prompt } from "../../lib/ai";
 import { t } from "../../i18n";
 
 /** Sağlayıcı seçimi ve anahtar. Anahtar alanı bağlanınca boşalır. */
-export function AiConnect() {
+export function AiConnect({ only }: { only?: string }) {
   const ai = useAi();
-  const [provider, setProvider] = useState(PROVIDERS.find((p) => p.id === ai.provider)!);
-  const [url, setUrl] = useState(ai.url);
+  const [provider, setProvider] = useState(PROVIDERS.find((p) => p.id === (only ?? ai.provider))!);
+  const [url, setUrl] = useState(only && only !== ai.provider ? provider.url : ai.url);
   const [key, setKey] = useState("");
   const [error, setError] = useState("");
   const [busy, during] = useBusy();
@@ -30,7 +30,7 @@ export function AiConnect() {
   return (
     <form className="ai-connect" onSubmit={(e) => { e.preventDefault(); void connect(); }}>
       <div className="row">
-        <label>{t("AI provider")}
+        {!only && <label>{t("AI provider")}
           <select value={provider.id} onChange={(e) => {
             const p = PROVIDERS.find((x) => x.id === e.target.value)!;
             setProvider(p);
@@ -40,7 +40,7 @@ export function AiConnect() {
           }}>
             {PROVIDERS.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
-        </label>
+        </label>}
         {(local || provider.id === "other") && (
           <label className="grow">{t("Address")}
             <input spellCheck={false} value={url} placeholder="https://…/v1" onChange={(e) => setUrl(e.target.value)} />

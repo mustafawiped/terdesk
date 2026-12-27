@@ -158,6 +158,8 @@ export const api = {
   /** Kullanılabilecek modelleri döndürür. Anahtar bundan sonra yalnızca Rust tarafında durur. */
   aiConnect: (kind: AiKind, url: string, key: string) => invoke<string[]>("ai_connect", { kind, url, key }),
   aiAsk: (model: string, system: string, prompt: string) => invoke<string>("ai_ask", { model, system, prompt }),
+  /** Claude ile araçlı konuşma: Messages API gövdesi gider, yanıtın kendisi gelir. */
+  aiChat: (body: string) => invoke<string>("ai_chat", { body }),
   aiCancel: () => invoke<void>("ai_cancel"),
   aiForget: () => invoke<void>("ai_forget"),
 };

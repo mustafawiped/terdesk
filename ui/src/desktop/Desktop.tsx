@@ -1,18 +1,20 @@
 import { save } from "@tauri-apps/plugin-dialog";
-import { FilePlus2, FolderPlus, RefreshCw, SquareTerminal, Unplug } from "lucide-react";
+import { FilePlus2, FolderPlus, Palette, RefreshCw, SquareTerminal, Unplug } from "lucide-react";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import type { SessionState } from "../App";
 import { APPS } from "../apps/registry";
 import {
-  DeskContext, LiveContext, MetersContext, must, useDesk, useLive, usePoll,
+  DeskContext, LiveContext, MetersContext, WallContext, must, useDesk, useLive, usePoll,
   type AppId, type AppProps, type AskOptions, type Clipboard, type ConfirmOptions, type Desk, type Live, type Meters, type RunOptions, type Sample,
 } from "../desk";
 import { api, asAppError, explain, isCancelled, onFileDrag, onTransferProgress, type ExecResult, type LocalFile } from "../ipc";
 import { byName } from "../lib/format";
 import { parseList, parseStats, parseUpdates, usage, type Entry, type UpdateInfo } from "../lib/parse";
 import * as sh from "../lib/shell";
+import { vanish } from "../motion";
 import { active, emptyWm, TITLE_H, wm, type Area } from "../lib/wm";
 import { logEnd, logStart } from "../log";
+import { usePrefs } from "../prefs";
 import { EntryIcon, Menu, type MenuState } from "../ui";
 import { Dialogs, type DialogRequest } from "./Dialogs";
 import { Taskbar } from "./Taskbar";
@@ -32,8 +34,9 @@ export function Desktop(props: {
   onLeave(id: number): void;
   onReconnect(id: number): Promise<void>;
   onLost(id: number): void;
+  onColor(profile: string, color: string): void;
 }) {
-  const { session, visible, onLost } = props;
+  const { session, visible, onLost, onColor } = props;
   const { id, info, profile } = session;
   const [state, dispatch] = useReducer(wm, emptyWm);
   const [area, setArea] = useState<Area>({ w: 1200, h: 760 });
@@ -62,6 +65,19 @@ export function Desktop(props: {
     o.observe(el);
     return () => o.disconnect();
   }, []);
+
+  // Yazı büyüyünce masaüstüne daha az şey sığar: taşan pencereler küçülüp içeri girer, yoksa alt kısımlarına ulaşılamazdı.
+  const { text } = usePrefs();
+  const scaled = useRef({ text, until: 0 });
+  useEffect(() => {
+    if (scaled.current.text !== text) scaled.current = { text, until: Date.now() + 1000 };
+    if (Date.now() > scaled.current.until) return;
+    for (const w of now.current.state.windows) {
+      const width = Math.min(w.w, area.w - 32), height = Math.min(w.h, area.h - 32);
+      const rect = { x: Math.min(w.x, Math.max(0, area.w - width - 16)), y: Math.min(w.y, Math.max(0, area.h - height - 16)), w: width, h: height };
+      if (!w.snap && (rect.x !== w.x || rect.y !== w.y || rect.w !== w.w || rect.h !== w.h)) dispatch({ type: "place", id: w.id, rect });
+    }
+  }, [text, area]);
 
   const desk = useMemo<Desk>(() => {
     const dialog = <T,>(make: (done: (value: T) => void) => Omit<DialogRequest, "id">) =>
@@ -127,7 +143,7 @@ export function Desktop(props: {
         if (def.retarget) dispatch({ type: "props", id: same.id, props: p });
         return dispatch({ type: "focus", id: same.id });
       }
-      dispatch({ type: "open", app, props: p, title: def.title(p), w: def.size[0], h: def.size[1], area: now.current.area });
+      dispatch({ type: "open", app, props: p, title: def.title(p), w: def.size[0], h: def.size[1], area: now.current.area, side: app === "assistant" });
     };
 
     const transfer = async (item: Omit<TransferItem, "id" | "done">, command: string, sudo: boolean, work: (key: string) => Promise<void>) => {
@@ -148,8 +164,24 @@ export function Desktop(props: {
       }
     };
 
+    const body = (win: number) => surface.current?.querySelector<HTMLElement>(`[data-win="${win}"] .win-body`) ?? null;
+    const screen: Desk["screen"] = () => {
+      const wins = now.current.state.windows.filter((w) => w.app !== "assistant").sort((a, b) => Number(a.minimized) - Number(b.minimized) || b.z - a.z);
+      return wins.map((w, i) => ({
+        id: w.id, app: w.app, title: w.title, front: i === 0 && !w.minimized, minimized: w.minimized,
+        path: (w.props as { path?: string } | null)?.path ?? null,
+        selected: w.minimized ? [] : [...(body(w.id)?.querySelectorAll<HTMLElement>(".on, [aria-selected=true], [aria-pressed=true]") ?? [])]
+          .slice(0, 6).map((e) => e.innerText.replace(/\s+/g, " ").trim().slice(0, 120)).filter(Boolean),
+      }));
+    };
+
     return {
-      id, profile, info, open,
+      id, profile, info, open, screen,
+      look: (win) => {
+        const w = now.current.state.windows.find((x) => x.id === win);
+        // Dosyanın içeriği buradan geçseydi gizli dosya denetimi atlanırdı; onun kendi aracı var.
+        return !w || w.minimized || w.app === "editor" || w.app === "image" || w.app === "assistant" ? null : (body(win)?.innerText ?? null);
+      },
       run: (command, o, source) => run(command, o, source), toast, setUpdates,
       confirm: (o: ConfirmOptions) => dialog<boolean>((done) => ({ kind: "confirm", o, done })),
       ask: (o: AskOptions) => dialog<string | null>((done) => ({ kind: "ask", o, done })),
@@ -230,6 +262,7 @@ export function Desktop(props: {
     const guard = guards.current.get(win);
     if (guard && !(await guard())) return;
     guards.current.delete(win);
+    vanish(surface.current?.querySelector<HTMLElement>(`[data-win="${win}"]`) ?? null);
     dispatch({ type: "close", id: win });
   }, []);
 
@@ -258,11 +291,13 @@ export function Desktop(props: {
     () => ({ online: session.online, visible, touched, updates }),
     [session.online, visible, touched, updates],
   );
+  const wall = useMemo(() => ({ color: session.color, setColor: (c: string) => onColor(profile.id, c) }), [session.color, profile.id, onColor]);
   const front = active(state)?.id;
 
   return (
     <DeskContext.Provider value={desk}>
       <LiveContext.Provider value={live}>
+        <WallContext.Provider value={wall}>
         <MetersProvider>
         <div className="desktop" hidden={!visible}>
           {info.tools.has("apt-get") && <UpdatesPoller />}
@@ -296,6 +331,7 @@ export function Desktop(props: {
           {visible && <Dialogs requests={dialogs} />}
         </div>
         </MetersProvider>
+        </WallContext.Provider>
       </LiveContext.Provider>
     </DeskContext.Provider>
   );
@@ -370,6 +406,8 @@ const HomeIcons = memo(function HomeIcons({ dropDir }: { dropDir: string | null 
             null,
             { label: t("Open terminal here"), icon: SquareTerminal, run: () => desk.open("terminal", {}) },
             { label: t("Refresh"), icon: RefreshCw, run: () => void load().catch((err) => desk.toast(explain(err), "error")) },
+            null,
+            { label: t("Appearance"), icon: Palette, run: () => desk.open("settings", null) },
           ],
         })
       }

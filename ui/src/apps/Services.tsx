@@ -6,6 +6,7 @@ import { bytes, matches } from "../lib/format";
 import { parseProperties, parseServices, type Service } from "../lib/parse";
 import * as sh from "../lib/shell";
 import { LogView } from "./LogView";
+import { Loading } from "../ui";
 import { t } from "../i18n";
 
 const STATE: Record<string, string> = {
@@ -81,7 +82,7 @@ export function Services() {
     });
 
   if (problem) return <div className="empty"><p>{problem}</p><button className="btn" onClick={() => void load()}>{t("Try again")}</button></div>;
-  if (!list) return <p className="empty">{t("Reading services…")}</p>;
+  if (!list) return <Loading text={t("Reading services…")} />;
   return (
     <div className="split">
       <div className="split-list">
@@ -106,7 +107,7 @@ export function Services() {
       </div>
       {current ? (
         <div className="split-detail">
-          <header>
+          <header key={`h ${current.unit}`}>
             <h3>{current.unit}</h3>
             <p>{current.description}</p>
             <p className="tags"><span><i className={`state ${current.active}`} /> {stateText(current)}</span><span>{STARTUP[current.startup] ?? current.startup}</span><Facts unit={current.unit} active={current.active} /></p>

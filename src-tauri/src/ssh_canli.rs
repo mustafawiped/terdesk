@@ -333,9 +333,7 @@ async fn shell_greetings_do_not_leak_into_output() {
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "test sunucusu ister"]
 async fn transfers_survive_rekeying_with_commands_in_between() {
-    docker("echo 'RekeyLimit 16M' > /etc/ssh/sshd_config.d/zz-rekey.conf; systemctl reload ssh; sleep 1");
-    let s = Arc::new(login(*PORT, "rekey", Box::new(|| {})).await);
-    docker("rm /etc/ssh/sshd_config.d/zz-rekey.conf; systemctl reload ssh");
+    let s = Arc::new(login(strict_sshd("RekeyLimit=16M").await, "rekey", Box::new(|| {})).await);
     let local = Scratch::new("aktarim");
     let size = 200 * 1024 * 1024usize;
     let mut bytes = vec![0u8; size];
@@ -401,6 +399,100 @@ async fn every_slot_can_be_used_at_once() {
     };
     let (t, ok) = tokio::join!(transfer, many);
     assert_eq!((t.unwrap().code, ok), (0, 40));
+}
+
+/// Aynı sunucuda, ayarı yalnızca bu bağlantı için değişen bir sshd. Çalışan servise ve ayar dosyasına dokunmaz.
+async fn strict_sshd(option: &'static str) -> u16 {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    tokio::spawn(async move {
+        while let Ok((near, _)) = listener.accept().await {
+            let mut sshd = Command::new("docker")
+                .args(["exec", "-i", &server_box(), "/usr/sbin/sshd", "-i", "-o", option])
+                .stdin(std::process::Stdio::piped())
+                .stdout(std::process::Stdio::piped())
+                .stderr(std::process::Stdio::null())
+                .spawn()
+                .unwrap();
+            let (mut to, mut from) = (sshd.stdin.take().unwrap(), sshd.stdout.take().unwrap());
+            let mut up = near.into_std().unwrap();
+            up.set_nonblocking(false).unwrap();
+            let mut down = up.try_clone().unwrap();
+            std::thread::spawn(move || relay(&mut up, &mut to));
+            std::thread::spawn(move || {
+                relay(&mut from, &mut down);
+                let _ = down.shutdown(std::net::Shutdown::Both);
+                let _ = sshd.wait();
+            });
+        }
+    });
+    port
+}
+
+/// `std::io::copy` boruya yazarken bekletmez ama her parçadan sonra boşaltmaz da; burada küçük paketler beklememeli.
+fn relay(from: &mut impl std::io::Read, to: &mut impl std::io::Write) {
+    let mut part = [0; 32 * 1024];
+    while let Ok(n @ 1..) = from.read(&mut part) {
+        if to.write_all(&part[..n]).and_then(|()| to.flush()).is_err() {
+            return;
+        }
+    }
+}
+
+fn has_spare(s: &Session) -> bool {
+    matches!(*s.spare.lock().unwrap(), Spare::Ready(..))
+}
+
+/// Hazır kanal sıradaki komutta kullanılmalı, yerine yenisi açılmalı ve komut yeri tutmamalı.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "test sunucusu ister"]
+async fn the_next_command_uses_the_channel_opened_ahead() {
+    let s = login(*PORT, "hazir", Box::new(|| {})).await;
+    for _ in 0..3 {
+        assert_eq!(execute(&s, "echo bir", false, String::new(), 5).await.unwrap().stdout, "bir\n");
+        assert!(soon(|| has_spare(&s)).await, "sıradaki komut için kanal açılmadı");
+        assert_eq!(s.exec_slots.available_permits(), EXEC_SLOTS);
+    }
+    let link = s.link.read().await.clone();
+    assert!(take_spare(&s.spare, &link).await.is_some());
+    assert!(!has_spare(&s));
+    // Eski bağlantının kanalı yenisinde kullanılmaz.
+    prepare_spare(&s, &link);
+    assert!(soon(|| has_spare(&s)).await);
+    let other = login(*PORT, "hazir2", Box::new(|| {})).await.link.read().await.clone();
+    assert!(take_spare(&s.spare, &other).await.is_none());
+}
+
+/// Tek oturuma izin veren sunucuda hazır kanal, terminalin ya da komutun yerini kapmamalı.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "test sunucusu ister"]
+async fn a_server_with_a_single_session_still_works() {
+    let s = login(strict_sshd("MaxSessions=1").await, "tek", Box::new(|| {})).await;
+    for _ in 0..3 {
+        assert_eq!(execute(&s, "echo bir", false, String::new(), 10).await.unwrap().stdout, "bir\n");
+        tokio::time::sleep(Duration::from_millis(200)).await;
+    }
+    assert!(start_pty(&s, 80, 24, None).await.is_ok());
+}
+
+/// Sunucunun boşta diye kapattığı hazır kanal sıradaki komutu bozmamalı.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "test sunucusu ister"]
+async fn a_prepared_channel_closed_by_the_server_is_replaced() {
+    let s = login(strict_sshd("ChannelTimeout=session=1s").await, "bosta", Box::new(|| {})).await;
+    for _ in 0..2 {
+        assert_eq!(execute(&s, "echo bir", false, String::new(), 10).await.unwrap().stdout, "bir\n");
+        assert!(soon(|| has_spare(&s)).await);
+        tokio::time::sleep(Duration::from_millis(2500)).await;
+    }
+}
+
+/// Yönetici yetkisi tek soruda anlaşılmalı; parola isteyen kullanıcıda cevap "bilinmiyor" olmalı.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "test sunucusu ister"]
+async fn a_user_who_needs_a_password_is_recognised() {
+    let s = login(*PORT, "yetki", Box::new(|| {})).await;
+    assert!(ask_sudo(&s).await.unwrap().is_none());
 }
 
 async fn futures_join<F: Future>(mut all: Vec<std::pin::Pin<Box<F>>>) -> Vec<F::Output> {

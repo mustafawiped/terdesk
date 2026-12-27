@@ -1,4 +1,4 @@
-import { TriangleAlert } from "lucide-react";
+import { Check, Loader, TriangleAlert } from "lucide-react";
 import { useEffect, useRef } from "react";
 import type { Advice } from "../../lib/ai";
 import { risks, type Recipe, type Step } from "../../lib/project";
@@ -59,14 +59,31 @@ export function Steps({ steps }: { steps: Step[] }) {
           <li key={s.id}>
             <h4>{i + 1}. {s.title}{s.sudo && <span className="admin-tag">{t("administrator")}</span>}</h4>
             <pre className="command selectable">{s.lines.map((l, n) => <span key={n}><b>{s.sudo ? "#" : "$"}</b> {l}{"\n"}</span>)}</pre>
+            {s.content !== undefined && <pre className="command selectable">{s.content}</pre>}
+            {s.warning && <p className="risk"><TriangleAlert size={15} /> {s.warning}</p>}
             {warnings.map((w) => <p key={w} className="risk"><TriangleAlert size={15} /> {t("Look closely: this {0}.", w)}</p>)}
             <details>
               <summary>{t("Full command")}</summary>
               <pre className="command selectable">{s.sudo && "sudo "}{s.command}</pre>
             </details>
+            {s.stdin !== undefined && s.content === undefined && <details><summary>{t("What is sent to it")}</summary><pre className="command selectable">{s.stdin}</pre></details>}
           </li>
         );
       })}
+    </ol>
+  );
+}
+
+/** Yürüyen adımlar: biten, süren ya da takılan, bekleyen. */
+export function Progress({ steps, at, failed }: { steps: Step[]; at: number; failed: boolean }) {
+  return (
+    <ol className="progress">
+      {steps.map((s, i) => (
+        <li key={s.id} className={i < at ? "done" : i === at ? (failed ? "failed" : "now") : ""} aria-current={i === at ? "step" : undefined}>
+          {i < at ? <Check size={16} /> : i === at ? (failed ? <TriangleAlert size={16} /> : <Loader size={16} className="spin" />) : <i />}
+          {s.title}
+        </li>
+      ))}
     </ol>
   );
 }

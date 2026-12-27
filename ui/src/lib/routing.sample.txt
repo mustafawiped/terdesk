@@ -1,0 +1,296 @@
+installed
+nginx version: nginx/1.24.0 (Ubuntu)
+active
+certbot
+==terdesk==
+# configuration file /etc/nginx/nginx.conf:
+user www-data;
+worker_processes auto;
+pid /run/nginx.pid;
+error_log /var/log/nginx/error.log;
+include /etc/nginx/modules-enabled/*.conf;
+
+events {
+	worker_connections 768;
+}
+
+http {
+
+	sendfile on;
+	tcp_nopush on;
+	types_hash_max_size 2048;
+
+	include /etc/nginx/mime.types;
+	default_type application/octet-stream;
+
+	ssl_protocols TLSv1 TLSv1.1 TLSv1.2 TLSv1.3; # Dropping SSLv3, ref: POODLE
+	ssl_prefer_server_ciphers on;
+
+	access_log /var/log/nginx/access.log;
+
+	gzip on;
+
+	include /etc/nginx/conf.d/*.conf;
+	include /etc/nginx/sites-enabled/*;
+}
+
+# configuration file /etc/nginx/modules-enabled/50-mod-http-echo.conf:
+load_module modules/ngx_http_echo_module.so;
+
+# configuration file /etc/nginx/mime.types:
+
+types {
+    text/html                                        html htm shtml;
+    text/css                                         css;
+    text/xml                                         xml;
+    image/gif                                        gif;
+    image/jpeg                                       jpeg jpg;
+    application/javascript                           js;
+    application/atom+xml                             atom;
+    application/rss+xml                              rss;
+
+    text/mathml                                      mml;
+    text/plain                                       txt;
+    text/vnd.sun.j2me.app-descriptor                 jad;
+    text/vnd.wap.wml                                 wml;
+    text/x-component                                 htc;
+
+    image/avif                                       avif;
+    image/png                                        png;
+    image/svg+xml                                    svg svgz;
+    image/tiff                                       tif tiff;
+    image/vnd.wap.wbmp                               wbmp;
+    image/webp                                       webp;
+    image/x-icon                                     ico;
+    image/x-jng                                      jng;
+    image/x-ms-bmp                                   bmp;
+
+    font/woff                                        woff;
+    font/woff2                                       woff2;
+
+    application/java-archive                         jar war ear;
+    application/json                                 json;
+    application/mac-binhex40                         hqx;
+    application/msword                               doc;
+    application/pdf                                  pdf;
+    application/postscript                           ps eps ai;
+    application/rtf                                  rtf;
+    application/vnd.apple.mpegurl                    m3u8;
+    application/vnd.google-earth.kml+xml             kml;
+    application/vnd.google-earth.kmz                 kmz;
+    application/vnd.ms-excel                         xls;
+    application/vnd.ms-fontobject                    eot;
+    application/vnd.ms-powerpoint                    ppt;
+    application/vnd.oasis.opendocument.graphics      odg;
+    application/vnd.oasis.opendocument.presentation  odp;
+    application/vnd.oasis.opendocument.spreadsheet   ods;
+    application/vnd.oasis.opendocument.text          odt;
+    application/vnd.openxmlformats-officedocument.presentationml.presentation
+                                                     pptx;
+    application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+                                                     xlsx;
+    application/vnd.openxmlformats-officedocument.wordprocessingml.document
+                                                     docx;
+    application/vnd.wap.wmlc                         wmlc;
+    application/wasm                                 wasm;
+    application/x-7z-compressed                      7z;
+    application/x-cocoa                              cco;
+    application/x-java-archive-diff                  jardiff;
+    application/x-java-jnlp-file                     jnlp;
+    application/x-makeself                           run;
+    application/x-perl                               pl pm;
+    application/x-pilot                              prc pdb;
+    application/x-rar-compressed                     rar;
+    application/x-redhat-package-manager             rpm;
+    application/x-sea                                sea;
+    application/x-shockwave-flash                    swf;
+    application/x-stuffit                            sit;
+    application/x-tcl                                tcl tk;
+    application/x-x509-ca-cert                       der pem crt;
+    application/x-xpinstall                          xpi;
+    application/xhtml+xml                            xhtml;
+    application/xspf+xml                             xspf;
+    application/zip                                  zip;
+
+    application/octet-stream                         bin exe dll;
+    application/octet-stream                         deb;
+    application/octet-stream                         dmg;
+    application/octet-stream                         iso img;
+    application/octet-stream                         msi msp msm;
+
+    audio/midi                                       mid midi kar;
+    audio/mpeg                                       mp3;
+    audio/ogg                                        ogg;
+    audio/x-m4a                                      m4a;
+    audio/x-realaudio                                ra;
+
+    video/3gpp                                       3gpp 3gp;
+    video/mp2t                                       ts;
+    video/mp4                                        mp4;
+    video/mpeg                                       mpeg mpg;
+    video/ogg                                        ogv;
+    video/quicktime                                  mov;
+    video/webm                                       webm;
+    video/x-flv                                      flv;
+    video/x-m4v                                      m4v;
+    video/x-matroska                                 mkv;
+    video/x-mng                                      mng;
+    video/x-ms-asf                                   asx asf;
+    video/x-ms-wmv                                   wmv;
+    video/x-msvideo                                  avi;
+}
+
+# configuration file /etc/nginx/conf.d/00-terdesk.conf:
+map $http_upgrade $terdesk_connection {
+    default upgrade;
+    '' '';
+}
+log_format terdesk '$msec $status $server_name';
+access_log /var/log/terdesk-nginx.log terdesk buffer=16k flush=1s;
+
+# configuration file /etc/nginx/sites-enabled/default:
+
+server {
+	listen 80 default_server;
+	listen [::]:80 default_server;
+
+	root /var/www/html;
+
+	index index.html index.htm index.nginx-debian.html;
+
+	server_name _;
+
+	location / {
+		try_files $uri $uri/ =404;
+	}
+
+}
+
+# configuration file /etc/nginx/sites-enabled/elle:
+server {
+    listen 80;
+    server_name elle.test;
+    location / {
+        proxy_pass http://127.0.0.1:3000; # panel
+    }
+    location /api/ { proxy_pass http://127.0.0.1:5000/v1/; }
+}
+
+# configuration file /etc/nginx/sites-enabled/zz-terdesk-olmaz.test.conf:
+server {
+    listen 80;
+    server_name olmaz.test;
+
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/www/terdesk-acme;
+    }
+    client_max_body_size 100m;
+
+    location / {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $terdesk_connection;
+        proxy_read_timeout 300s;
+    }
+}
+
+==terdesk==
+==terdesk==
+["/magaza_api.2.tj79kykneq3i701ycgr2lkfit",true,{},{},{"magaza_ag":{"IPAMConfig":{"IPv4Address":"10.0.1.9","IPv6Address":""},"Links":null,"Aliases":null,"DriverOpts":null,"GwPriority":0,"NetworkID":"88ohzonydo4slb45e14o2t47t","EndpointID":"8718e9561424641ca1f5b2c32e711b510de48391bcbcdc30d30cf11ddba7e97c","Gateway":"","IPAddress":"10.0.1.9","MacAddress":"02:42:0a:00:01:09","IPPrefixLen":24,"IPv6Gateway":"","GlobalIPv6Address":"","GlobalIPv6PrefixLen":0,"DNSNames":["magaza_api.2.tj79kykneq3i701ycgr2lkfit","d294ce0f536b"]}},{"com.docker.swarm.node.id":"xztjhdljdi0qan0kctnz4rtc5","com.docker.swarm.service.id":"33i1rx4bky7te0msv4zb3ou2j","com.docker.swarm.service.name":"magaza_api","com.docker.swarm.task":"","com.docker.swarm.task.id":"tj79kykneq3i701ycgr2lkfit","com.docker.swarm.task.name":"magaza_api.2.tj79kykneq3i701ycgr2lkfit"},"kutu:latest"]
+["/magaza_api.1.xk1dvngwrguozsuco2fl05tvn",true,{},{},{"magaza_ag":{"IPAMConfig":{"IPv4Address":"10.0.1.8","IPv6Address":""},"Links":null,"Aliases":null,"DriverOpts":null,"GwPriority":0,"NetworkID":"88ohzonydo4slb45e14o2t47t","EndpointID":"4c461efdc1446f0a2de808e93f519bf9fc136db25362d5f730df5b0cffea09a1","Gateway":"","IPAddress":"10.0.1.8","MacAddress":"02:42:0a:00:01:08","IPPrefixLen":24,"IPv6Gateway":"","GlobalIPv6Address":"","GlobalIPv6PrefixLen":0,"DNSNames":["magaza_api.1.xk1dvngwrguozsuco2fl05tvn","072536c4d533"]}},{"com.docker.swarm.node.id":"xztjhdljdi0qan0kctnz4rtc5","com.docker.swarm.service.id":"33i1rx4bky7te0msv4zb3ou2j","com.docker.swarm.service.name":"magaza_api","com.docker.swarm.task":"","com.docker.swarm.task.id":"xk1dvngwrguozsuco2fl05tvn","com.docker.swarm.task.name":"magaza_api.1.xk1dvngwrguozsuco2fl05tvn"},"kutu:latest"]
+["/magaza_web.2.4yocbkf50a5j25k3955i59ffn",true,{},{},{"ingress":{"IPAMConfig":{"IPv4Address":"10.0.0.5","IPv6Address":""},"Links":null,"Aliases":null,"DriverOpts":null,"GwPriority":0,"NetworkID":"2hpjjp9japhrv8yi69e3n4otw","EndpointID":"6b882c2a66ccc158056bebb8ddda4fa98c83e9fd8c05659e7256d915e5b46130","Gateway":"","IPAddress":"10.0.0.5","MacAddress":"02:42:0a:00:00:05","IPPrefixLen":24,"IPv6Gateway":"","GlobalIPv6Address":"","GlobalIPv6PrefixLen":0,"DNSNames":["magaza_web.2.4yocbkf50a5j25k3955i59ffn","b9ee593e1ab1"]},"magaza_ag":{"IPAMConfig":{"IPv4Address":"10.0.1.4","IPv6Address":""},"Links":null,"Aliases":null,"DriverOpts":null,"GwPriority":0,"NetworkID":"88ohzonydo4slb45e14o2t47t","EndpointID":"b466cc1268344a8c451272d0d5506f3a569bbba7ee3df798fbf3ab7f8f52d7f9","Gateway":"","IPAddress":"10.0.1.4","MacAddress":"02:42:0a:00:01:04","IPPrefixLen":24,"IPv6Gateway":"","GlobalIPv6Address":"","GlobalIPv6PrefixLen":0,"DNSNames":["magaza_web.2.4yocbkf50a5j25k3955i59ffn","b9ee593e1ab1"]}},{"com.docker.swarm.node.id":"xztjhdljdi0qan0kctnz4rtc5","com.docker.swarm.service.id":"bn7iiwrp6ynmmoxd2liuf3549","com.docker.swarm.service.name":"magaza_web","com.docker.swarm.task":"","com.docker.swarm.task.id":"4yocbkf50a5j25k3955i59ffn","com.docker.swarm.task.name":"magaza_web.2.4yocbkf50a5j25k3955i59ffn"},"kutu:latest"]
+["/magaza_web.1.7h3r7x56i7pms1zob0l1blgcd",true,{},{},{"ingress":{"IPAMConfig":{"IPv4Address":"10.0.0.4","IPv6Address":""},"Links":null,"Aliases":null,"DriverOpts":null,"GwPriority":0,"NetworkID":"2hpjjp9japhrv8yi69e3n4otw","EndpointID":"51e4b1be1b675cab04dd00d2421cca628e63d35cc5e9d21b542ad25f0a443a11","Gateway":"","IPAddress":"10.0.0.4","MacAddress":"02:42:0a:00:00:04","IPPrefixLen":24,"IPv6Gateway":"","GlobalIPv6Address":"","GlobalIPv6PrefixLen":0,"DNSNames":["magaza_web.1.7h3r7x56i7pms1zob0l1blgcd","1b774019ef41"]},"magaza_ag":{"IPAMConfig":{"IPv4Address":"10.0.1.3","IPv6Address":""},"Links":null,"Aliases":null,"DriverOpts":null,"GwPriority":0,"NetworkID":"88ohzonydo4slb45e14o2t47t","EndpointID":"928ed3c3f5a4118dedeee6cd9abf5b7b1ff660fc1715fd6b00634c14da75da8d","Gateway":"","IPAddress":"10.0.1.3","MacAddress":"02:42:0a:00:01:03","IPPrefixLen":24,"IPv6Gateway":"","GlobalIPv6Address":"","GlobalIPv6PrefixLen":0,"DNSNames":["magaza_web.1.7h3r7x56i7pms1zob0l1blgcd","1b774019ef41"]}},{"com.docker.swarm.node.id":"xztjhdljdi0qan0kctnz4rtc5","com.docker.swarm.service.id":"bn7iiwrp6ynmmoxd2liuf3549","com.docker.swarm.service.name":"magaza_web","com.docker.swarm.task":"","com.docker.swarm.task.id":"7h3r7x56i7pms1zob0l1blgcd","com.docker.swarm.task.name":"magaza_web.1.7h3r7x56i7pms1zob0l1blgcd"},"kutu:latest"]
+["/magaza_web.3.27q7ot0yn5a552g5ccfwevg2b",true,{},{},{"ingress":{"IPAMConfig":{"IPv4Address":"10.0.0.6","IPv6Address":""},"Links":null,"Aliases":null,"DriverOpts":null,"GwPriority":0,"NetworkID":"2hpjjp9japhrv8yi69e3n4otw","EndpointID":"b14952db7d3ebe2a093364cba5863607e6e43953d532f1dd3cb1242ac6e505bf","Gateway":"","IPAddress":"10.0.0.6","MacAddress":"02:42:0a:00:00:06","IPPrefixLen":24,"IPv6Gateway":"","GlobalIPv6Address":"","GlobalIPv6PrefixLen":0,"DNSNames":["magaza_web.3.27q7ot0yn5a552g5ccfwevg2b","7553a7d39151"]},"magaza_ag":{"IPAMConfig":{"IPv4Address":"10.0.1.5","IPv6Address":""},"Links":null,"Aliases":null,"DriverOpts":null,"GwPriority":0,"NetworkID":"88ohzonydo4slb45e14o2t47t","EndpointID":"1971b5a58fca542f072ac25afe153bd81d5b951db2264a5a351de6a2cd4ab9a6","Gateway":"","IPAddress":"10.0.1.5","MacAddress":"02:42:0a:00:01:05","IPPrefixLen":24,"IPv6Gateway":"","GlobalIPv6Address":"","GlobalIPv6PrefixLen":0,"DNSNames":["magaza_web.3.27q7ot0yn5a552g5ccfwevg2b","7553a7d39151"]}},{"com.docker.swarm.node.id":"xztjhdljdi0qan0kctnz4rtc5","com.docker.swarm.service.id":"bn7iiwrp6ynmmoxd2liuf3549","com.docker.swarm.service.name":"magaza_web","com.docker.swarm.task":"","com.docker.swarm.task.id":"27q7ot0yn5a552g5ccfwevg2b","com.docker.swarm.task.name":"magaza_web.3.27q7ot0yn5a552g5ccfwevg2b"},"kutu:latest"]
+["/selam",true,{"80/tcp":[{"HostIp":"","HostPort":"8090"}]},{"80/tcp":[{"HostIp":"0.0.0.0","HostPort":"8090"},{"HostIp":"::","HostPort":"8090"}]},{"bridge":{"IPAMConfig":null,"Links":null,"Aliases":null,"DriverOpts":null,"GwPriority":0,"NetworkID":"b2d92b3f10b4a05d42602e22bbaea2ed2813cbdd37176e4f7894320a1eccfff0","EndpointID":"ff82d6a18c457844407bbfc65ed828362424c4b67a577eb6c611dc527b878c5a","Gateway":"172.18.0.1","IPAddress":"172.18.0.3","MacAddress":"ba:7a:9f:25:0b:06","IPPrefixLen":16,"IPv6Gateway":"","GlobalIPv6Address":"","GlobalIPv6PrefixLen":0,"DNSNames":null}},{},"busybox"]
+["/icerde",true,{},{"9000/tcp":null},{"bridge":{"IPAMConfig":null,"Links":null,"Aliases":null,"DriverOpts":null,"GwPriority":0,"NetworkID":"b2d92b3f10b4a05d42602e22bbaea2ed2813cbdd37176e4f7894320a1eccfff0","EndpointID":"26bbd7228e88cc2c1ba0549a445971dc046579aa11bffde5d91f49e523cfa58a","Gateway":"172.18.0.1","IPAddress":"172.18.0.4","MacAddress":"22:20:5f:c4:07:f7","IPPrefixLen":16,"IPv6Gateway":"","GlobalIPv6Address":"","GlobalIPv6PrefixLen":0,"DNSNames":null}},{},"kutu"]
+["/panel",false,{"80/tcp":[{"HostIp":"","HostPort":"8081"}]},{},{"bridge":{"IPAMConfig":null,"Links":null,"Aliases":null,"DriverOpts":null,"GwPriority":0,"NetworkID":"b2d92b3f10b4a05d42602e22bbaea2ed2813cbdd37176e4f7894320a1eccfff0","EndpointID":"","Gateway":"","IPAddress":"","MacAddress":"","IPPrefixLen":0,"IPv6Gateway":"","GlobalIPv6Address":"","GlobalIPv6PrefixLen":0,"DNSNames":null}},{},"kutu"]
+["/site",true,{"80/tcp":[{"HostIp":"","HostPort":"3000"}]},{"80/tcp":[{"HostIp":"0.0.0.0","HostPort":"3000"},{"HostIp":"::","HostPort":"3000"}]},{"bridge":{"IPAMConfig":null,"Links":null,"Aliases":null,"DriverOpts":null,"GwPriority":0,"NetworkID":"b2d92b3f10b4a05d42602e22bbaea2ed2813cbdd37176e4f7894320a1eccfff0","EndpointID":"fb31f4519a9c76c86cc24260ed67ba5d877499cc452824c954c5c78712d91ca9","Gateway":"172.18.0.1","IPAddress":"172.18.0.2","MacAddress":"ea:c5:25:ff:c8:7f","IPPrefixLen":16,"IPv6Gateway":"","GlobalIPv6Address":"","GlobalIPv6PrefixLen":0,"DNSNames":null}},{},"kutu"]
+==terdesk==
+LISTEN 0      4096     0.0.0.0:8443  0.0.0.0:* users:(("haproxy",pid=20715,fd=9))                                                                                                                                                                                                                                                                                                          
+LISTEN 0      4096     0.0.0.0:8444  0.0.0.0:* users:(("haproxy",pid=20715,fd=10))                                                                                                                                                                                                                                                                                                         
+LISTEN 0      4096     0.0.0.0:22    0.0.0.0:* users:(("sshd",pid=129,fd=3),("systemd",pid=1,fd=105))                                                                                                                                                                                                                                                                                      
+LISTEN 0      511      0.0.0.0:80    0.0.0.0:* users:(("nginx",pid=17460,fd=6),("nginx",pid=17459,fd=6),("nginx",pid=17458,fd=6),("nginx",pid=17457,fd=6),("nginx",pid=17456,fd=6),("nginx",pid=17455,fd=6),("nginx",pid=17453,fd=6),("nginx",pid=17452,fd=6),("nginx",pid=17451,fd=6),("nginx",pid=17450,fd=6),("nginx",pid=17449,fd=6),("nginx",pid=17448,fd=6),("nginx",pid=17447,fd=6))
+LISTEN 0      4096     0.0.0.0:15432 0.0.0.0:* users:(("haproxy",pid=20715,fd=11))                                                                                                                                                                                                                                                                                                         
+LISTEN 0      4096     0.0.0.0:8090  0.0.0.0:* users:(("docker-proxy",pid=18939,fd=7))                                                                                                                                                                                                                                                                                                     
+LISTEN 0      4096   127.0.0.1:41181 0.0.0.0:* users:(("containerd",pid=667,fd=14))                                                                                                                                                                                                                                                                                                        
+LISTEN 0      4096     0.0.0.0:3000  0.0.0.0:* users:(("docker-proxy",pid=12839,fd=7))                                                                                                                                                                                                                                                                                                     
+LISTEN 0      4096        [::]:22       [::]:* users:(("sshd",pid=129,fd=4),("systemd",pid=1,fd=106))                                                                                                                                                                                                                                                                                      
+LISTEN 0      511         [::]:80       [::]:* users:(("nginx",pid=17460,fd=7),("nginx",pid=17459,fd=7),("nginx",pid=17458,fd=7),("nginx",pid=17457,fd=7),("nginx",pid=17456,fd=7),("nginx",pid=17455,fd=7),("nginx",pid=17453,fd=7),("nginx",pid=17452,fd=7),("nginx",pid=17451,fd=7),("nginx",pid=17450,fd=7),("nginx",pid=17449,fd=7),("nginx",pid=17448,fd=7),("nginx",pid=17447,fd=7))
+LISTEN 0      9              *:5000        *:* users:(("busybox",pid=3347,fd=3))                                                                                                                                                                                                                                                                                                           
+LISTEN 0      4096        [::]:8090     [::]:* users:(("docker-proxy",pid=18945,fd=7))                                                                                                                                                                                                                                                                                                     
+LISTEN 0      4096           *:8085        *:* users:(("dockerd",pid=692,fd=67))                                                                                                                                                                                                                                                                                                           
+LISTEN 0      4096           *:7946        *:* users:(("dockerd",pid=692,fd=47))                                                                                                                                                                                                                                                                                                           
+LISTEN 0      4096           *:2377        *:* users:(("dockerd",pid=692,fd=28))                                                                                                                                                                                                                                                                                                           
+LISTEN 0      4096        [::]:3000     [::]:* users:(("docker-proxy",pid=12845,fd=7))                                                                                                                                                                                                                                                                                                     
+==terdesk==
+172.17.0.3 172.18.0.1 172.19.0.1 
+==terdesk==
+==terdesk==
+active
+==terdesk==
+global
+    log /dev/log local0
+    stats socket /run/haproxy/admin.sock mode 660 level admin
+    user haproxy
+    group haproxy
+    daemon
+defaults
+    mode http
+    timeout connect 5s
+    timeout client 30s
+    timeout server 30s
+frontend dis
+    bind *:8443
+    bind :8444
+    acl magaza hdr(host) -i magaza.test www.magaza.test
+    acl api path_beg /api
+    use_backend api if magaza api
+    use_backend web if magaza
+    use_backend eski if { hdr(host) -i eski.test }
+    default_backend nginxe
+backend web
+    balance roundrobin
+    server w1 127.0.0.1:8085 check
+backend api
+    server a1 127.0.0.1:3000 check
+    server a2 127.0.0.1:3999 check
+backend eski
+    server e1 127.0.0.1:8090 check
+backend nginxe
+    server n 127.0.0.1:80 check
+listen veritabani
+    mode tcp
+    bind *:15432
+    server db 10.9.9.9:5432 check
+==terdesk==
+# pxname,svname,qcur,qmax,scur,smax,slim,stot,bin,bout,dreq,dresp,ereq,econ,eresp,wretr,wredis,status,weight,act,bck,chkfail,chkdown,lastchg,downtime,qlimit,pid,iid,sid,throttle,lbtot,tracked,type,rate,rate_lim,rate_max,check_status,check_code,check_duration,hrsp_1xx,hrsp_2xx,hrsp_3xx,hrsp_4xx,hrsp_5xx,hrsp_other,hanafail,req_rate,req_rate_max,req_tot,cli_abrt,srv_abrt,comp_in,comp_out,comp_byp,comp_rsp,lastsess,last_chk,last_agt,qtime,ctime,rtime,ttime,agent_status,agent_code,agent_duration,check_desc,agent_desc,check_rise,check_fall,check_health,agent_rise,agent_fall,agent_health,addr,cookie,mode,algo,conn_rate,conn_rate_max,conn_tot,intercepted,dcon,dses,wrew,connect,reuse,cache_lookups,cache_hits,srv_icur,src_ilim,qtime_max,ctime_max,rtime_max,ttime_max,eint,idle_conn_cur,safe_conn_cur,used_conn_cur,need_conn_est,uweight,agg_server_status,agg_server_check_status,agg_check_status,srid,sess_other,h1sess,h2sess,h3sess,req_other,h1req,h2req,h3req,proto,-,ssl_sess,ssl_reused_sess,ssl_failed_handshake,quic_rxbuf_full,quic_dropped_pkt,quic_dropped_pkt_bufoverrun,quic_dropped_parsing_pkt,quic_socket_full,quic_sendto_err,quic_sendto_err_unknwn,quic_sent_pkt,quic_lost_pkt,quic_too_short_dgram,quic_retry_sent,quic_retry_validated,quic_retry_error,quic_half_open_conn,quic_hdshk_fail,quic_stless_rst_sent,quic_conn_migration_done,quic_transp_err_no_error,quic_transp_err_internal_error,quic_transp_err_connection_refused,quic_transp_err_flow_control_error,quic_transp_err_stream_limit_error,quic_transp_err_stream_state_error,quic_transp_err_final_size_error,quic_transp_err_frame_encoding_error,quic_transp_err_transport_parameter_error,quic_transp_err_connection_id_limit,quic_transp_err_protocol_violation_error,quic_transp_err_invalid_token,quic_transp_err_application_error,quic_transp_err_crypto_buffer_exceeded,quic_transp_err_key_update_error,quic_transp_err_aead_limit_reached,quic_transp_err_no_viable_path,quic_transp_err_crypto_error,quic_transp_err_unknown_error,quic_data_blocked,quic_stream_data_blocked,quic_streams_blocked_bidi,quic_streams_blocked_uni,h3_data,h3_headers,h3_cancel_push,h3_push_promise,h3_max_push_id,h3_goaway,h3_settings,h3_no_error,h3_general_protocol_error,h3_internal_error,h3_stream_creation_error,h3_closed_critical_stream,h3_frame_unexpected,h3_frame_error,h3_excessive_load,h3_id_error,h3_settings_error,h3_missing_settings,h3_request_rejected,h3_request_cancelled,h3_request_incomplete,h3_message_error,h3_connect_error,h3_version_fallback,pack_decompression_failed,qpack_encoder_stream_error,qpack_decoder_stream_error,h2_headers_rcvd,h2_data_rcvd,h2_settings_rcvd,h2_rst_stream_rcvd,h2_goaway_rcvd,h2_detected_conn_protocol_errors,h2_detected_strm_protocol_errors,h2_rst_stream_resp,h2_goaway_resp,h2_open_connections,h2_backend_open_streams,h2_total_connections,h2_backend_total_streams,h1_open_connections,h1_open_streams,h1_total_connections,h1_total_streams,h1_bytes_in,h1_bytes_out,h1_spliced_bytes_in,h1_spliced_bytes_out,
+dis,FRONTEND,,,0,2,524243,6,471,3054,0,0,0,,,,,OPEN,,,,,,,,,1,2,0,,,,0,0,0,6,,,,0,6,0,0,0,0,,0,6,6,,,0,0,0,0,,,,,,,,,,,,,,,,,,,,,http,,0,6,6,0,0,0,0,,,0,0,,,,,,,0,,,,,,,,,,0,6,0,0,0,6,0,0,,-,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,6,6,453,3120,0,0,
+web,w1,0,0,0,1,,3,231,579,,0,,0,0,0,0,UP,1,1,0,0,0,287,0,,1,3,1,,3,,2,0,,3,L4OK,,0,0,3,0,0,0,0,,,,3,0,0,,,,,283,,,0,0,0,0,,,,Layer4 check passed,,2,3,4,,,,127.0.0.1:8085,,http,,,,,,,,0,3,0,,,0,,0,0,0,0,0,0,0,0,1,1,,,,0,,,,,,,,,,-,0,0,0,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+web,BACKEND,0,0,0,1,52425,3,231,579,0,0,,0,0,0,0,UP,1,1,0,,0,287,0,,1,3,0,,3,,1,0,,3,,,,0,3,0,0,0,0,,,,3,0,0,0,0,0,0,283,,,0,0,0,0,,,,,,,,,,,,,,http,roundrobin,,,,,,,0,3,0,0,0,,,0,0,0,0,0,,,,,1,0,0,0,,,,,,,,,,,-,0,0,0,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3,3,663,222,0,0,
+api,a1,0,0,0,0,,0,0,0,,0,,0,0,0,0,UP,1,1,0,0,0,287,0,,1,4,1,,0,,2,0,,0,L4OK,,0,0,0,0,0,0,0,,,,0,0,0,,,,,-1,,,0,0,0,0,,,,Layer4 check passed,,2,3,4,,,,127.0.0.1:3000,,http,,,,,,,,0,0,0,,,0,,0,0,0,0,0,0,0,0,1,1,,,,0,,,,,,,,,,-,0,0,0,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+api,a2,0,0,0,0,,0,0,0,,0,,0,0,0,0,DOWN,1,1,0,1,1,287,287,,1,4,2,,0,,2,0,,0,L4CON,,0,0,0,0,0,0,0,,,,0,0,0,,,,,-1,Connection refused,,0,0,0,0,,,,Layer4 connection problem,,2,3,0,,,,127.0.0.1:3999,,http,,,,,,,,0,0,0,,,0,,0,0,0,0,0,0,0,0,1,1,,,,0,,,,,,,,,,-,0,0,0,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+api,BACKEND,0,0,0,0,52425,0,0,0,0,0,,0,0,0,0,UP,1,1,0,,0,287,0,,1,4,0,,0,,1,0,,0,,,,0,0,0,0,0,0,,,,0,0,0,0,0,0,0,-1,,,0,0,0,0,,,,,,,,,,,,,,http,roundrobin,,,,,,,0,0,0,0,0,,,0,0,0,0,0,,,,,1,0,0,0,,,,,,,,,,,-,0,0,0,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+eski,e1,0,0,0,0,,0,0,0,,0,,0,0,0,0,UP,1,1,0,0,0,287,0,,1,5,1,,0,,2,0,,0,L4OK,,0,0,0,0,0,0,0,,,,0,0,0,,,,,-1,,,0,0,0,0,,,,Layer4 check passed,,2,3,4,,,,127.0.0.1:8090,,http,,,,,,,,0,0,0,,,0,,0,0,0,0,0,0,0,0,1,1,,,,0,,,,,,,,,,-,0,0,0,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+eski,BACKEND,0,0,0,0,52425,0,0,0,0,0,,0,0,0,0,UP,1,1,0,,0,287,0,,1,5,0,,0,,1,0,,0,,,,0,0,0,0,0,0,,,,0,0,0,0,0,0,0,-1,,,0,0,0,0,,,,,,,,,,,,,,http,roundrobin,,,,,,,0,0,0,0,0,,,0,0,0,0,0,,,,,1,0,0,0,,,,,,,,,,,-,0,0,0,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+nginxe,n,0,0,0,1,,3,240,2475,,0,,0,0,0,0,UP,1,1,0,0,0,287,0,,1,6,1,,3,,2,0,,3,L4OK,,0,0,3,0,0,0,0,,,,3,0,0,,,,,283,,,0,0,1,1,,,,Layer4 check passed,,2,3,4,,,,127.0.0.1:80,,http,,,,,,,,0,3,0,,,0,,0,0,2,2,0,0,0,0,1,1,,,,0,,,,,,,,,,-,0,0,0,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+nginxe,BACKEND,0,0,0,1,52425,3,240,2475,0,0,,0,0,0,0,UP,1,1,0,,0,287,0,,1,6,0,,3,,1,0,,3,,,,0,3,0,0,0,0,,,,3,0,0,0,0,0,0,283,,,0,0,1,1,,,,,,,,,,,,,,http,roundrobin,,,,,,,0,3,0,0,0,,,0,0,2,2,0,,,,,1,0,0,0,,,,,,,,,,,-,0,0,0,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3,3,2586,231,0,0,
+veritabani,FRONTEND,,,0,0,524243,0,0,0,0,0,0,,,,,OPEN,,,,,,,,,1,7,0,,,,0,0,0,0,,,,,,,,,,,0,0,0,,,0,0,0,0,,,,,,,,,,,,,,,,,,,,,tcp,,0,0,0,,0,0,0,,,,,,,,,,,0,,,,,,,,,,0,0,0,0,0,0,0,0,,-,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+veritabani,db,0,0,0,0,,0,0,0,,0,,0,0,0,0,DOWN,1,1,0,1,1,284,284,,1,7,1,,0,,2,0,,0,* L4TOUT,,2002,,,,,,,,,,,0,0,,,,,-1,,,0,0,0,0,,,,Layer4 timeout,,2,3,0,,,,10.9.9.9:5432,,tcp,,,,,,,,0,0,0,,,0,,0,0,0,0,0,0,0,0,1,1,,,,0,,,,,,,,,,-,0,0,0,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+veritabani,BACKEND,0,0,0,0,52425,0,0,0,0,0,,0,0,0,0,DOWN,0,0,0,,1,284,284,,1,7,0,,0,,1,0,,0,,,,,,,,,,,,,,0,0,0,0,0,0,-1,,,0,0,0,0,,,,,,,,,,,,,,tcp,roundrobin,,,,,,,0,0,0,,,,,0,0,0,0,0,,,,,0,0,0,0,,,,,,,,,,,-,0,0,0,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+
+==terdesk==
+==terdesk==
+active true
+N {"Availability":"Active","EngineVersion":"29.1.3","Hostname":"web-01","ID":"xztjhdljdi0qan0kctnz4rtc5","ManagerStatus":"Leader","Self":true,"Status":"Ready","TLSStatus":"Ready"}
+S ["magaza_api",{"com.docker.stack.namespace":"magaza","traefik.enable":"true","traefik.http.routers.api.rule":"Host(`magaza.test`) && PathPrefix(`/api`)","traefik.http.services.api.loadbalancer.server.port":"80"},{"Replicated":{"Replicas":2}},{"Spec":{"Mode":"vip"},"VirtualIPs":[{"NetworkID":"88ohzonydo4slb45e14o2t47t","Addr":"10.0.1.7/24"}]},"kutu:latest"]
+S ["magaza_web",{"com.docker.stack.namespace":"magaza"},{"Replicated":{"Replicas":3}},{"Spec":{"Mode":"vip","Ports":[{"Protocol":"tcp","TargetPort":80,"PublishedPort":8085,"PublishMode":"ingress"}]},"Ports":[{"Protocol":"tcp","TargetPort":80,"PublishedPort":8085,"PublishMode":"ingress"}],"VirtualIPs":[{"NetworkID":"2hpjjp9japhrv8yi69e3n4otw","Addr":"10.0.0.3/24"},{"NetworkID":"88ohzonydo4slb45e14o2t47t","Addr":"10.0.1.2/24"}]},"kutu:latest"]
+T {"CurrentState":"Running 6 minutes ago","DesiredState":"Running","Error":"","ID":"xk1dvngwrguozsuco2fl05tvn","Image":"kutu:latest","Name":"magaza_api.1","Node":"web-01","Ports":""}
+T {"CurrentState":"Running 6 minutes ago","DesiredState":"Running","Error":"","ID":"tj79kykneq3i701ycgr2lkfit","Image":"kutu:latest","Name":"magaza_api.2","Node":"web-01","Ports":""}
+T {"CurrentState":"Running 6 minutes ago","DesiredState":"Running","Error":"","ID":"7h3r7x56i7pms1zob0l1blgcd","Image":"kutu:latest","Name":"magaza_web.1","Node":"web-01","Ports":""}
+T {"CurrentState":"Running 6 minutes ago","DesiredState":"Running","Error":"","ID":"4yocbkf50a5j25k3955i59ffn","Image":"kutu:latest","Name":"magaza_web.2","Node":"web-01","Ports":""}
+T {"CurrentState":"Running 6 minutes ago","DesiredState":"Running","Error":"","ID":"27q7ot0yn5a552g5ccfwevg2b","Image":"kutu:latest","Name":"magaza_web.3","Node":"web-01","Ports":""}

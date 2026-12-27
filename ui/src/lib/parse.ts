@@ -1,7 +1,7 @@
 // Komut çıktılarını arayüzün kullandığı verilere çevirir. Yan etkisi yoktur.
-import { percent } from "./format";
+import { decimal, percent } from "./format";
 import { SECTION } from "./shell";
-import { locale, plural, t } from "../i18n";
+import { plural, t } from "../i18n";
 
 const sections = (out: string) => out.split(`${SECTION}\n`);
 const lines = (s: string | undefined) => (s ?? "").split("\n").filter((l) => l.trim() !== "");
@@ -348,6 +348,9 @@ export interface Container {
   status: string;
   ports: string;
   project: string;
+  /** Swarm kopyasıysa servisi ve kaçıncı kopya olduğu. */
+  service: string;
+  copy: string;
   imageId: string;
   volumes: string[];
   networks: string[];
@@ -364,10 +367,12 @@ export function parseContainers(out: string): Container[] {
   }));
   return json(list).map((c) => {
     const project = /(?:^|,)com\.docker\.compose\.project=([^,]*)/.exec(c.Labels ?? "")?.[1] ?? "";
+    const service = /(?:^|,)com\.docker\.swarm\.service\.name=([^,]*)/.exec(c.Labels ?? "")?.[1] ?? "";
+    const copy = service ? (/(?:^|,)com\.docker\.swarm\.task\.name=[^,]*?\.(\d+)\./.exec(c.Labels ?? "")?.[1] ?? "") : "";
     // IPv6 satırları IPv4 ile aynı kapıyı tekrarlar.
     const ports = (c.Ports ?? "").split(", ").filter((p) => p.includes("->") && !p.startsWith("[::]")).join(", ");
     return {
-      id: c.ID ?? "", name: c.Names ?? "", image: c.Image ?? "", state: c.State ?? "", status: dockerStatus(c.Status ?? ""), ports, project,
+      id: c.ID ?? "", name: c.Names ?? "", image: c.Image ?? "", state: c.State ?? "", status: dockerStatus(c.Status ?? ""), ports, project, service, copy,
       ...(used.get(c.ID ?? "") ?? { imageId: "", volumes: [], networks: [] }),
     };
   });
@@ -408,17 +413,19 @@ export function dockerStatus(s: string): string {
 export function dockerSize(s: string): string {
   const m = /^([\d.]+)\s*([kKMGT]?)i?B/.exec(s);
   if (!m) return "";
-  return `${Number(m[1]).toLocaleString(locale, { maximumFractionDigits: 1 })} ${m[2]!.toUpperCase()}B`;
+  return `${decimal(Number(m[1]), 1)} ${m[2]!.toUpperCase()}B`;
 }
 
 export interface Load {
+  /** İşlemci yüzdesi, çubuk için. */
+  busy: number;
   cpu: string;
   mem: string;
 }
 export const parseContainerStats = (out: string) =>
   new Map<string, Load>(json(out).map((s) => [
     s.ID ?? "",
-    { cpu: percent(parseFloat(s.CPUPerc ?? "0"), 1), mem: dockerSize(s.MemUsage ?? "") },
+    { busy: parseFloat(s.CPUPerc ?? "0") || 0, cpu: percent(parseFloat(s.CPUPerc ?? "0"), 1), mem: dockerSize(s.MemUsage ?? "") },
   ]));
 
 export interface DockerImage {

@@ -4,11 +4,14 @@ import { hexOf } from "./colors";
 import { Desktop } from "./desktop/Desktop";
 import { api, onSessionClosed, type Profile } from "./ipc";
 import type { ServerInfo } from "./lib/parse";
+import { assistantForget } from "./apps/assistant/engine";
 import { logForget } from "./log";
 
 export interface SessionState {
   id: number;
   profile: Profile;
+  /** Kayıttaki renkle başlar, Görünüm penceresinden değişir. */
+  color: string;
   info: ServerInfo;
   online: boolean;
 }
@@ -41,6 +44,7 @@ export function App() {
   const leave = useCallback((id: number) => {
     void api.disconnect(id);
     logForget(id);
+    assistantForget(id);
     setSessions((all) => {
       const rest = all.filter((s) => s.id !== id);
       setCurrent((c) => (c === id ? (rest.at(-1)?.id ?? null) : c));
@@ -48,9 +52,14 @@ export function App() {
     });
   }, []);
 
+  const recolor = useCallback(
+    (profile: string, color: string) => setSessions((all) => all.map((s) => (s.profile.id === profile ? { ...s, color } : s))),
+    [],
+  );
+
   const shown = sessions.find((s) => s.id === current);
   const name = (shown ? shown.info.hostname : draft.name) || "terdesk";
-  const color = hexOf(shown ? shown.profile.color : draft.color);
+  const color = hexOf(shown ? shown.color : draft.color);
 
   // Kökte durmalı: menüler ve soru pencereleri de bu renkten türeyen değerleri kullanıyor.
   useLayoutEffect(() => document.documentElement.style.setProperty("--wall", color), [color]);
@@ -75,6 +84,7 @@ export function App() {
           onLeave={leave}
           onReconnect={reconnect}
           onLost={lost}
+          onColor={recolor}
         />
       ))}
       {current === null && (

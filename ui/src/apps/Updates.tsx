@@ -5,6 +5,7 @@ import { explain, isCancelled } from "../ipc";
 import { byName, duration } from "../lib/format";
 import { parseRelease, parseUpdates } from "../lib/parse";
 import * as sh from "../lib/shell";
+import { Loading } from "../ui";
 import { plural, t } from "../i18n";
 
 export function Updates() {
@@ -32,7 +33,7 @@ export function Updates() {
   }, [load, online]);
 
   if (problem) return <div className="empty"><p>{problem}</p><button className="btn" onClick={() => void load()}>{t("Try again")}</button></div>;
-  if (!info) return <p className="empty">{t("Reading updates…")}</p>;
+  if (!info) return <Loading text={t("Reading updates…")} />;
 
   // Kurulum soruları (onay, ayar dosyası seçimi) kullanıcıya sorulmalı: bu yüzden gerçek terminalde çalışır.
   const inTerminal = (command: string, title: string) => desk.open("terminal", { command, title, onExit: () => void load() });
@@ -142,7 +143,7 @@ export function Updates() {
         {info.list.length === 0 && <p className="empty">{info.age !== null && info.age < 86400 ? t("Everything is up to date.") : t("The list may be out of date. Press Check to be sure.")}</p>}
         {rows.map((u) => (
           <div key={`${u.name}:${u.arch}`} className="item">
-            <span><b>{u.name}{u.security && <em className="mark">{t("security")}</em>}</b><small>{t("{0} → {1}", u.from, u.version)}</small></span>
+            <span><b>{u.name}{u.security && <em className="mark">{t("security")}</em>}</b><Versions from={u.from} to={u.version} /></span>
             {u.ready ? <button className="btn" disabled={blocked} onClick={() => only([u], t("Updating {0}", u.name))}>{t("Update")}</button>
               : <small title={t("Ubuntu rolls some updates out to servers in turns; this one can be installed here when its turn comes. Held packages also look like this.")}>{t("Not yet available")}</small>}
           </div>
@@ -179,6 +180,15 @@ export function Updates() {
       </footer>
     </div>
   );
+}
+
+/** Yeni sürümün yalnızca değişen kısmı öne çıkar. */
+function Versions({ from, to }: { from: string; to: string }) {
+  let i = 0;
+  while (i < from.length && from[i] === to[i]) i++;
+  while (i > 0 && /[0-9]/.test(to[i - 1]!)) i--;
+  const [before, middle, after] = t("{0} → {1}", "\0", "\0").split("\0");
+  return <small className="versions">{before}{from}{middle}{to.slice(0, i)}<b>{to.slice(i)}</b>{after}</small>;
 }
 
 function Banner({ icon: Icon, text, children }: { icon: typeof Wrench; text: string; children: ReactNode }) {

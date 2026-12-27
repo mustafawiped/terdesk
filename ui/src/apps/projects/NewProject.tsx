@@ -9,6 +9,7 @@ import {
   type Folder, type Found, type Project, type Recipe, type Texts, type Tools,
 } from "../../lib/project";
 import * as sh from "../../lib/shell";
+import { Loading } from "../../ui";
 import { plural, t } from "../../i18n";
 import { AiAsk } from "./AiHelp";
 import { AdviceNote, RecipeForm, Steps, tidy } from "./Form";
@@ -72,7 +73,7 @@ export function NewProject({ path, parent, onLaunch, onClose }: { path: string; 
   const prompt = useMemo(() => seen && askHowToRun(seen.folder, seen.texts, seen.secrets, seen.tools, desk.info.os), [seen, desk]);
 
   if (error) return <div className="empty"><p>{error}</p><button className="btn" onClick={onClose}>{t("Back to projects")}</button></div>;
-  if (!seen || !prompt) return <p className="empty">{t("Looking at the folder…")}</p>;
+  if (!seen || !prompt) return <Loading text={t("Looking at the folder…")} />;
   const { folder, tools, found } = seen;
 
   const choose = (r: Recipe) => setRecipe({ ...r, port: r.port && freePort(r.port, tools.busy) });

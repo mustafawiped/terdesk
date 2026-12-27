@@ -1,4 +1,4 @@
-import { Copy, ExternalLink, FolderOpen, Pencil, Play, RefreshCw, RotateCw, Square, Trash2 } from "lucide-react";
+import { CodeXml, Copy, ExternalLink, FolderOpen, Pencil, Play, RefreshCw, RotateCw, Square, Trash2, Waypoints } from "lucide-react";
 import { open as pickFolder } from "@tauri-apps/plugin-dialog";
 import { useEffect, useState } from "react";
 import { must, useBusy, useDesk, useWin } from "../../desk";
@@ -228,6 +228,7 @@ export function Detail(p: {
         <div className="actions">
           {url && !port!.local && <button className="btn primary" onClick={() => void attempt(() => api.openSite(url))}><ExternalLink size={15} /> {t("Open site")}</button>}
           {url && <button className="icon-btn" title={t("Copy address")} aria-label={t("Copy address")} onClick={() => void navigator.clipboard.writeText(url).then(() => desk.toast(t("Address copied")))}><Copy size={15} /></button>}
+          {port && !working && <button className="btn" onClick={() => desk.open("routes", { target: { port: port.port } })}><Waypoints size={15} /> {t("Connect a domain")}</button>}
           {working ? (
             <button className="btn" onClick={() => void attempt(async () => void must(await win.run(sh.setupCancel(stateDir), { sudo: step?.sudo ?? project.sudo })))}><Square size={14} /> {t("Stop setup")}</button>
           ) : (
@@ -241,6 +242,7 @@ export function Detail(p: {
                 : <button className="btn" disabled={busy} onClick={() => void act("start")}><Play size={15} /> {t("Start")}</button>}
               <button className="btn" disabled={busy} title={t("Send the changed files and restart")} onClick={() => void update()}><RefreshCw size={15} /> {t("Update")}</button>
               <button className="btn" disabled={busy} onClick={() => void edit(project, null)}><Pencil size={15} /> {t("Change commands")}</button>
+              <button className="icon-btn" title={t("Work on it with Claude Code")} aria-label={t("Work on it with Claude Code")} onClick={() => desk.open("code", { dir: project.dir })}><CodeXml size={16} /></button>
               <button className="icon-btn" title={t("Open folder")} aria-label={t("Open folder")} onClick={() => desk.open("files", { path: project.dir })}><FolderOpen size={16} /></button>
               <button className="icon-btn" title={t("Remove")} aria-label={t("Remove {0}", project.name)} disabled={busy} onClick={p.onRemove}><Trash2 size={16} /></button>
             </>

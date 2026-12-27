@@ -29,7 +29,7 @@ const PATTERNS: [RegExp, string][] = [
   [/\beyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]*/g, "[token]"],
   [/\b(Bearer|Basic)\s+[\w.~+/=-]{8,}/gi, "$1 [hidden]"],
   // Adı gizli bir şeyi anlatan atamalar: SECRET_KEY = "…", "password": "…", --token=…
-  [/((?:^|[\s,{(;&?-])["']?[\w.-]*(?:pass(?:word|wd|phrase)?|pwd|parola|sifre|secret|token|api[-_]?key|access[-_]?key|private[-_]?key)[\w-]*["']?\s*[:=]\s*)(?:"[^"\n]*"|'[^'\n]*'|[^\s,;"'&)}]+)/gi, "$1[hidden]"],
+  [/((?:^|[^\w.])["']?[\w.-]*(?:pass(?:word|wd|phrase)?|pwd|parola|sifre|secret|token|api[-_]?key|access[-_]?key|private[-_]?key)[\w-]*["']?\s*[:=]\s*)(?:"[^"\n]*"|'[^'\n]*'|[^\s,;"'&)}]+)/gi, "$1[hidden]"],
 ];
 
 /** Bilinen değerler nerede geçerse geçsin, ardından tanınan kalıplar silinir. */

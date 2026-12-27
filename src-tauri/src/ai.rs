@@ -1,5 +1,5 @@
 //! İsteğe bağlı yapay zekâ. Kullanıcının kendi anahtarıyla seçtiği sağlayıcıya ya da bilgisayarındaki Ollama'ya
-//! tek bir soru gönderir. Anahtar yalnızca bellekte durur; arayüze, diske ve hata iletilerine yazılmaz.
+//! soru gönderir; asistan ise Claude ile araçlı bir konuşma yürütür. Anahtar yalnızca bellekte durur; arayüze, diske ve hata iletilerine yazılmaz.
 //! Neyin gönderileceğine arayüz karar verir ve onu kullanıcıya gösterir; burası metne bir şey eklemez.
 
 use std::{sync::Mutex, time::Duration};
@@ -85,6 +85,11 @@ impl Provider {
     }
 
     async fn send(&self, request: RequestBuilder, limit: Duration) -> Result<Value> {
+        Ok(self.send_raw(request, limit).await?.0)
+    }
+
+    /// Çözülmüş yanıt ve sağlayıcının yazdığı metnin kendisi.
+    async fn send_raw(&self, request: RequestBuilder, limit: Duration) -> Result<(Value, Vec<u8>)> {
         let mut answer = request.timeout(limit).send().await.map_err(|e| self.unreachable(e))?;
         let status = answer.status();
         let mut body = vec![];
@@ -96,7 +101,7 @@ impl Provider {
         }
         let value = serde_json::from_slice::<Value>(&body).unwrap_or(Value::Null);
         if status.is_success() && !value.is_null() {
-            return Ok(value);
+            return Ok((value, body));
         }
         let error = &value["error"];
         let text: String =
@@ -172,6 +177,17 @@ impl Provider {
             _ => Ok(text),
         }
     }
+
+    /// Konuşmanın tamamını arayüz kurar. Metin iki yönde de olduğu gibi geçer: düşünce blokları
+    /// bir sonraki istekte birebir geri gönderilmek zorundadır, yeniden yazmak alanların sırasını bozardı.
+    async fn chat(&self, body: String) -> Result<String> {
+        if self.kind != Kind::Anthropic {
+            return Err(AppError::other("The assistant works with Claude only."));
+        }
+        let request = self.client.post(format!("{}/messages", self.base)).header("content-type", "application/json").body(body);
+        let (_, raw) = self.send_raw(request, ANSWER_TIMEOUT).await?;
+        String::from_utf8(raw).map_err(AppError::other)
+    }
 }
 
 /// Anahtarı dener ve kullanılabilecek modelleri döndürür. Yalnızca çalışan anahtar saklanır.
@@ -189,6 +205,16 @@ pub async fn ai_ask(state: State<'_, Ai>, model: String, system: String, prompt:
     let provider = provider.ok_or_else(|| AppError::other("Connect an AI provider first."))?;
     tokio::select! {
         r = provider.ask(&model, &system, &prompt) => r,
+        _ = state.stop.notified() => Err(AppError::Cancelled),
+    }
+}
+
+#[tauri::command]
+pub async fn ai_chat(state: State<'_, Ai>, body: String) -> Result<String> {
+    let provider = state.provider.lock().unwrap().clone();
+    let provider = provider.ok_or_else(|| AppError::other("Connect an AI provider first."))?;
+    tokio::select! {
+        r = provider.chat(body) => r,
         _ = state.stop.notified() => Err(AppError::Cancelled),
     }
 }
@@ -264,6 +290,19 @@ mod tests {
         assert_eq!(p.ask("m", "kural", "soru").await.unwrap(), "selam");
         let got = seen.await.unwrap();
         assert!(got.starts_with("POST /api/chat ") && got.contains(r#""stream":false"#) && !got.contains("authorization"));
+    }
+
+    #[tokio::test]
+    async fn conversations_pass_through_unchanged() {
+        let (base, seen) = stand_in("200 OK", json!({ "content": [{ "type": "tool_use", "id": "t1", "name": "x", "input": {} }], "stop_reason": "tool_use" })).await;
+        let p = Provider::new(Kind::Anthropic, &base, "anahtar").unwrap();
+        // Alanların sırası korunmalı.
+        let body = r#"{"model":"m","messages":[{"role":"user","content":"ğ"}],"a":1}"#;
+        assert!(p.chat(body.into()).await.unwrap().contains(r#""stop_reason":"tool_use""#));
+        let got = seen.await.unwrap();
+        assert!(got.starts_with("POST /messages ") && got.ends_with(body) && got.contains("x-api-key: anahtar\r\n"));
+        let p = Provider::new(Kind::Openai, &base, "x").unwrap();
+        assert!(other(p.chat("{}".into()).await).contains("Claude only"));
     }
 
     #[tokio::test]

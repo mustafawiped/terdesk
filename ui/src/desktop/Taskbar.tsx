@@ -1,13 +1,19 @@
-import { ChevronUp, Lock, LockOpen, LogOut, Plus } from "lucide-react";
-import { useState, type Dispatch } from "react";
+import { ChevronUp, Ellipsis, Lock, LockOpen, LogOut, Palette, Pin, PinOff, Plus } from "lucide-react";
+import { useLayoutEffect, useState, type Dispatch } from "react";
 import type { SessionState } from "../App";
-import { APPS, EMPTY_PROPS, pinnedApps } from "../apps/registry";
+import { APPS, EMPTY_PROPS, PINNABLE, pinnedApps } from "../apps/registry";
+import { useReorder } from "../apps/settings/reorder";
 import { hexOf } from "../colors";
+import { AppIcon } from "../AppIcon";
 import { useDesk, useLive, useMeters, type AppId } from "../desk";
 import { bytes, percent } from "../lib/format";
 import type { WmAction, WmState } from "../lib/wm";
+import { arrange, place, prefs, setPrefs, usePrefs } from "../prefs";
 import { Menu, type MenuState } from "../ui";
 import { plural, t } from "../i18n";
+
+/** Bir simgenin ve arasındaki boşluğun eni. */
+const CELL = 45;
 
 export function Taskbar(p: {
   state: WmState;
@@ -28,8 +34,28 @@ export function Taskbar(p: {
   const waiting = updates?.list.filter((u) => u.ready).length ?? 0;
   const news = waiting ? plural(waiting, "{0} update ready", "{0} updates ready") : updates?.reboot ? t("The server needs a restart") : "";
   const [menu, setMenu] = useState<MenuState | null>(null);
-  const pinned = pinnedApps(desk.info);
-  const others = [...new Set(p.state.windows.map((w) => w.app as AppId))].filter((a) => !pinned.includes(a));
+  const look = usePrefs();
+  const { on: pinned, off } = arrange(pinnedApps(desk.info), look);
+  const running = [...new Set(p.state.windows.map((w) => w.app as AppId))];
+  const others = running.filter((a) => !pinned.includes(a));
+  const strip = useReorder(pinned, (id, target, after) => setPrefs({ order: place(PINNABLE, prefs().order, id, target, after) }));
+  const [room, setRoom] = useState(Infinity);
+  useLayoutEffect(() => {
+    const box = strip.ref.current!.parentElement!;
+    const measure = () => box.clientWidth > 0 && setRoom(box.clientWidth);
+    measure();
+    const o = new ResizeObserver(measure);
+    o.observe(box);
+    return () => o.disconnect();
+  }, [strip.ref]);
+  // Sığmayan simgeler sondan başlayarak "diğer uygulamalar" menüsüne geçer; açık olanlar çubukta kalır.
+  const all = [...pinned, ...others];
+  const spare = off.filter((a) => !running.includes(a));
+  const most = Math.floor(room / CELL);
+  let extra = all.length > most || spare.length ? all.length + 1 - most : 0;
+  const shown = all.toReversed().filter((a) => running.includes(a) || extra-- <= 0).reverse();
+  const rest = [...all.filter((a) => !shown.includes(a)), ...spare];
+  const labels = look.labels && room - (shown.length + 1) * CELL >= running.length * 40;
   const cpu = history.at(-1)?.cpu ?? 0;
   const mem = history.at(-1)?.mem ?? 0;
   const disk = stats?.disks[0];
@@ -56,7 +82,14 @@ export function Taskbar(p: {
       items.push({ label: t("New window"), icon: Plus, run: () => desk.open(app, EMPTY_PROPS[app]()) });
     if (wins.length > 0)
       items.push({ label: wins.length > 1 ? t("Close all windows") : t("Close window"), run: () => wins.forEach((w) => p.onClose(w.id)) });
+    if (pinned.includes(app)) items.push({ label: t("Take off the taskbar"), icon: PinOff, run: () => setPrefs({ off: [...look.off, app] }) });
+    else if (PINNABLE.includes(app)) items.push({ label: t("Keep on the taskbar"), icon: Pin, run: () => setPrefs({ off: look.off.filter((a) => a !== app) }) });
     if (items.length) setMenu({ x: box.left, y: box.top - 6, up: true, items });
+  };
+
+  const restMenu = (el: HTMLElement) => {
+    const box = el.getBoundingClientRect();
+    setMenu({ x: box.left, y: box.top - 6, up: true, items: rest.map((app) => ({ label: APPS[app].name, icon: APPS[app].icon, run: () => launch(app, el) })) });
   };
 
   const serverMenu = (el: HTMLElement) => {
@@ -65,7 +98,7 @@ export function Taskbar(p: {
       x: box.left, y: box.top - 6, up: true,
       items: [
         ...p.sessions.map((s) => ({
-          label: s.profile.name || s.info.hostname, dot: hexOf(s.profile.color), checked: s.id === desk.id,
+          label: s.profile.name || s.info.hostname, dot: hexOf(s.color), checked: s.id === desk.id,
           run: () => p.onSwitch(s.id),
         })),
         null,
@@ -76,33 +109,43 @@ export function Taskbar(p: {
   };
 
   return (
-    <nav className="taskbar" aria-label={t("Taskbar")}>
+    <nav className="taskbar" aria-label={t("Taskbar")}
+      onContextMenu={(e) =>
+        !(e.target as HTMLElement).closest("button, .menu") &&
+        setMenu({ x: e.clientX, y: e.clientY, up: true, items: [{ label: t("Appearance"), icon: Palette, run: () => desk.open("settings", null) }] })
+      }
+    >
       <button className="server-btn" onClick={(e) => serverMenu(e.currentTarget)} title={t("{0}, kernel {1}", desk.info.os, desk.info.kernel)}>
         <i className={online ? "" : "off"} />
         <span>{desk.info.user}@{desk.info.hostname}</span>
         <ChevronUp size={14} />
       </button>
-      <div className="task-apps">
-        {[...pinned, ...others].map((app) => {
+      <div className="task-room">
+      <div className={`task-apps ${labels ? "labels" : ""}`} {...strip}>
+        {shown.map((app) => {
           const wins = p.state.windows.filter((w) => w.app === app);
-          const Icon = APPS[app].icon;
           return (
             <button
-              key={app} aria-label={APPS[app].name} title={APPS[app].name} aria-description={app === "updates" && news ? news : undefined}
+              key={app} data-app={app} aria-label={APPS[app].name} title={APPS[app].name} aria-description={app === "updates" && news ? news : undefined}
               className={`task ${wins.length ? "running" : ""} ${wins.some((w) => w.id === p.front) ? "front" : ""}`}
               onClick={(e) => launch(app, e.currentTarget)} onContextMenu={(e) => appMenu(app, e.currentTarget)}
             >
-              <Icon size={21} strokeWidth={1.75} />
-              {app === "updates" && news && <span className="badge" aria-hidden="true">{waiting ? Math.min(waiting, 99) : "!"}</span>}
+              <AppIcon app={app} size={30} />
+              {labels && wins.length > 0 && <span className="task-name">{APPS[app].name}</span>}
+              {app === "updates" && news && <span key={waiting} className="badge" aria-hidden="true">{waiting ? Math.min(waiting, 99) : "!"}</span>}
             </button>
           );
         })}
       </div>
-      <button className="gauges" onClick={() => desk.open("monitor", null)} title={t("Open the System window")}>
+      {rest.length > 0 && (
+        <button className="task-more" aria-label={t("Other apps")} title={t("Other apps")} aria-haspopup="menu" onClick={(e) => restMenu(e.currentTarget)}><Ellipsis size={18} /></button>
+      )}
+      </div>
+      {look.gauges && <button className="gauges" onClick={() => desk.open("monitor", null)} title={t("Open the System window")}>
         <Gauge label={t("CPU")} value={cpu} detail={percent(cpu)} />
         <Gauge label={t("Memory")} value={mem} detail={stats ? bytes(stats.memUsed) : "-"} />
         {disk && <Gauge label={t("Disk")} value={(100 * disk.used) / disk.size} detail={t("{0} free", bytes(disk.size - disk.used))} />}
-      </button>
+      </button>}
       <button className={`lock ${p.unlocked ? "on" : ""}`} onClick={p.unlocked ? p.onLock : p.onUnlock}
         aria-label={p.unlocked ? t("Administrator rights are on, turn off") : t("Administrator rights are off, turn on")}
         title={p.unlocked ? t("Administrator rights are on. Click to turn off.") : t("Administrator rights are off. Click to turn on.")}>
@@ -118,7 +161,7 @@ function Gauge({ label, value, detail }: { label: string; value: number; detail:
   return (
     <span className="gauge" title={`${label}: ${percent(value)}`}>
       <span>{label}</span> <b>{detail}</b>
-      <i><i className={value >= 90 ? "high" : ""} style={{ width: `${Math.min(100, value)}%` }} /></i>
+      <i><i className={value >= 90 ? "high" : ""} style={{ translate: `${Math.min(100, value) - 100}%` }} /></i>
     </span>
   );
 }

@@ -9,6 +9,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { must, useBusy, useDesk, useWin, type AppProps } from "../desk";
 import { explain, isCancelled, isDenied } from "../ipc";
 import { basename, EXIT, readFile, saveFile } from "../lib/shell";
+import { Loading } from "../ui";
 import { t } from "../i18n";
 
 const colors = HighlightStyle.define([
@@ -178,7 +179,7 @@ export default function Editor({ path, sudo }: AppProps["editor"]) {
           {state.denied && <button className="btn" onClick={() => { setAdmin(true); void load(true); }}><ShieldCheck size={16} /> {t("Open as administrator")}</button>}
         </div>
       )}
-      {state === "loading" && <p className="empty">{t("Reading file…")}</p>}
+      {state === "loading" && <Loading text={t("Reading file…")} />}
       <div ref={host} className="cm-host" hidden={state !== "ready"} />
     </div>
   );

@@ -4,6 +4,7 @@ import "@xterm/xterm/css/xterm.css";
 import "./styles.css";
 import { App } from "./App";
 import { lang } from "./i18n";
+import { prefs, zoom } from "./prefs";
 
 document.documentElement.lang = lang;
 
@@ -14,4 +15,7 @@ addEventListener("contextmenu", (e) => {
 // Pencerenin dışına bırakılan dosya sayfayı değiştirmesin.
 for (const type of ["dragover", "drop"]) addEventListener(type, (e) => e.preventDefault());
 
-createRoot(document.getElementById("root")!).render(<App />);
+const start = () => createRoot(document.getElementById("root")!).render(<App />);
+// Ölçek ilk çizimden önce yerleşir, yoksa ekran açılırken boyut değiştirirdi.
+if (prefs().text === "normal") start();
+else void Promise.resolve().then(() => zoom(prefs().text)).then(start, start);

@@ -1,9 +1,11 @@
 import { ChevronDown, Copy, Maximize2, Minimize2, Minus, SquareTerminal, X } from "lucide-react";
-import { memo, Suspense, useEffect, useMemo, useRef, useState, type ComponentType, type Dispatch, type PointerEvent as RPointerEvent } from "react";
+import { memo, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type Dispatch, type PointerEvent as RPointerEvent } from "react";
+import { AppIcon } from "../AppIcon";
 import { APPS } from "../apps/registry";
 import { useDesk, WinActiveContext, WinContext, type AppId, type WinApi } from "../desk";
 import { frame, MIN_H, MIN_W, type Area, type Rect, type Snap, type Win, type WmAction } from "../lib/wm";
-import { ErrorBoundary } from "../ui";
+import { hop, reshape } from "../motion";
+import { ErrorBoundary, Loading } from "../ui";
 import { t } from "../i18n";
 
 export type Guard = () => Promise<boolean>;
@@ -28,6 +30,27 @@ export const WindowFrame = memo(function WindowFrame(props: {
   const [moving, setMoving] = useState(false);
   const root = useRef<HTMLElement>(null);
   const r = frame(win, area);
+
+  // Pencere görev çubuğundaki simgesinden çıkar, küçültülünce oraya iner.
+  const [away, setAway] = useState(win.minimized);
+  const seen = useRef<boolean | null>(null);
+  useLayoutEffect(() => {
+    if (seen.current === win.minimized) return;
+    seen.current = win.minimized;
+    let live = true;
+    if (win.minimized) void hop(root.current!, win.app, false).then(() => live && setAway(true));
+    else {
+      root.current!.hidden = false;
+      setAway(false);
+      void hop(root.current!, win.app, true);
+    }
+    return () => void (live = false);
+  }, [win.minimized, win.app]);
+  const shape = useRef({ snap: win.snap, r });
+  useLayoutEffect(() => {
+    if (shape.current.snap !== win.snap && !moving) reshape(root.current!, shape.current.r, r);
+    shape.current = { snap: win.snap, r };
+  });
 
   const api = useMemo<WinApi>(
     () => ({
@@ -116,7 +139,7 @@ export const WindowFrame = memo(function WindowFrame(props: {
     <>
       {hint && <div className={`snap-hint ${hint}`} />}
       <section
-        ref={root} tabIndex={-1} aria-label={win.title} hidden={win.minimized}
+        ref={root} data-win={win.id} tabIndex={-1} aria-label={win.title} hidden={win.minimized && away} inert={win.minimized}
         className={`win ${active ? "active" : ""} ${win.snap ? `snap-${win.snap}` : ""} ${moving ? "moving" : ""}`}
         style={{ left: r.x, top: r.y, width: r.w, height: r.h, zIndex: win.z }}
         onPointerDownCapture={() => dispatch({ type: "focus", id: win.id })}
@@ -126,7 +149,7 @@ export const WindowFrame = memo(function WindowFrame(props: {
           // Başlığa basmak yazı imlecini terminalden ya da düzenleyiciden çalmasın.
           onMouseDown={(e) => e.preventDefault()}
           onDoubleClick={(e) => !(e.target as HTMLElement).closest("button") && toggleFull()}>
-          <def.icon size={16} aria-hidden />
+          <AppIcon app={win.app as AppId} size={21} />
           <h2>{win.title}</h2>
           {admin && <span className="admin-tag" title={t("This window's commands run with sudo")}>{t("administrator")}</span>}
           <span className="win-btns">
@@ -141,7 +164,7 @@ export const WindowFrame = memo(function WindowFrame(props: {
           <WinActiveContext.Provider value={active}>
             <div className="win-body">
               <ErrorBoundary>
-                <Suspense fallback={<p className="empty">{t("Opening…")}</p>}>
+                <Suspense fallback={<Loading text={t("Opening…")} />}>
                   <Body view={def.view as ComponentType<object>} appProps={(win.props ?? {}) as object} />
                 </Suspense>
               </ErrorBoundary>

@@ -1,6 +1,6 @@
 import { ShieldCheck } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { must, useBusy, useDesk, useLive, usePoll, useWin, type ConfirmOptions } from "../../desk";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { must, useBusy, useDesk, useLive, usePoll, useWin, type AppProps, type ConfirmOptions } from "../../desk";
 import { explain, isCancelled, isDenied } from "../../ipc";
 import { byName } from "../../lib/format";
 import { parseContainers, type Container } from "../../lib/parse";
@@ -9,13 +9,14 @@ import { Containers } from "./Containers";
 import { Images } from "./Images";
 import { DockerContext, type DockerApi, type DockerTab } from "./shared";
 import { Cleanup, Networks, Volumes } from "./Storage";
+import { Loading } from "../../ui";
 import { t } from "../../i18n";
 
 const TABS: [DockerTab, string][] = [
   ["containers", t("Containers")], ["images", t("Images")], ["volumes", t("Volumes")], ["networks", t("Networks")], ["cleanup", t("Cleanup")],
 ];
 
-export function Docker() {
+export function Docker({ pick }: AppProps["docker"]) {
   const desk = useDesk();
   const win = useWin();
   const { online } = useLive();
@@ -26,6 +27,8 @@ export function Docker() {
   const [version, setVersion] = useState(0);
   const [busy, during] = useBusy();
 
+  /** Son okunan ham liste: değişmediyse kapsayıcılar yeniden çizilmez. */
+  const read = useRef<string | null>(null);
   const load = useCallback(async (background = false) => {
     try {
       const r = await win.run(sh.containers(), { sudo: admin, background });
@@ -34,7 +37,9 @@ export function Docker() {
         return setProblem({ denied, text: denied ? t("You do not have permission to use Docker.") : /cannot connect|failed to connect|is the docker daemon running/i.test(r.stderr) ? t("Docker is not running. Start the docker service in the Services window.") : explain({ kind: "other", message: r.stderr }) });
       }
       setProblem(null);
-      setContainers(parseContainers(r.stdout).sort((a, b) => byName(a.project, b.project) || byName(a.name, b.name)));
+      if (r.stdout === read.current) return;
+      read.current = r.stdout;
+      setContainers(parseContainers(r.stdout).sort((a, b) => byName(a.project || a.service, b.project || b.service) || byName(a.name, b.name)));
     } catch (e) {
       if (isCancelled(e)) setAdmin(false);
       else setProblem({ text: explain(e), denied: false });
@@ -47,6 +52,15 @@ export function Docker() {
   const pace = admin && !desk.info.root ? 30000 : 5000;
   usePoll(() => load(true), pace, containers !== null && !problem);
   useEffect(() => win.setAdmin(admin), [win, admin]);
+
+  const wanted = useRef<string | undefined>(undefined);
+  useEffect(() => { wanted.current = pick; }, [pick]);
+  useEffect(() => {
+    const c = wanted.current && containers?.find((x) => x.name === wanted.current);
+    if (!c) return;
+    wanted.current = undefined;
+    setPlace({ tab: "containers", picked: c.id });
+  }, [containers, pick]);
 
   const refresh = useCallback(async () => {
     await load(true);
@@ -85,7 +99,7 @@ export function Docker() {
           : <button className="btn" onClick={() => void load()}>{t("Try again")}</button>}
       </div>
     );
-  if (!containers) return <p className="empty">{t("Reading Docker…")}</p>;
+  if (!containers) return <Loading text={t("Reading Docker…")} />;
   const running = containers.filter((c) => c.state === "running").length;
   return (
     <DockerContext.Provider value={api}>

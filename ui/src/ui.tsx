@@ -52,7 +52,7 @@ export function Menu({ x, y, up, items, onClose }: MenuState & { onClose(): void
     all.at((i + (e.key === "ArrowDown" ? 1 : -1)) % all.length)?.focus();
   };
   return createPortal(
-    <div ref={ref} className="menu" role="menu" style={pos} onKeyDown={keys} onContextMenu={(e) => e.preventDefault()}>
+    <div ref={ref} className={`menu ${up ? "up" : ""}`} role="menu" style={pos} onKeyDown={keys} onContextMenu={(e) => e.preventDefault()}>
       {items.map((m, i) =>
         m === null ? <hr key={i} /> : (
           <button key={i} role="menuitem" disabled={m.disabled} className={m.danger ? "danger" : ""} onClick={() => { onClose(); m.run(); }}>
@@ -66,6 +66,11 @@ export function Menu({ x, y, up, items, onClose }: MenuState & { onClose(): void
     </div>,
     document.body,
   );
+}
+
+/** Okunurken: rayların üzerinde ilerleyen işaretler. */
+export function Loading({ text }: { text: string }) {
+  return <div className="empty"><i className="tracks" aria-hidden="true"><b /><b /><b /></i><p>{text}</p></div>;
 }
 
 export function EntryIcon({ entry, size = 20 }: { entry: Pick<Entry, "kind" | "link" | "mode" | "name">; size?: number }) {

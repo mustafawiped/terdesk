@@ -3,10 +3,13 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { attach, check, finish, login, ssh, step } from "./ortak.mjs";
+import { fileURLToPath } from "node:url";
+import { attach, check, finish, login, ssh, step, PORT } from "./ortak.mjs";
 const shots = process.argv[2];
 const { page, problems } = await attach();
-const known = new URL("../.veri/known_hosts", import.meta.url);
+// Uygulama başka bir veri klasörüyle açıldıysa aynı TERDESK_DATA_DIR burada da verilmeli.
+const data = process.env.TERDESK_DATA_DIR ?? fileURLToPath(new URL("../.veri", import.meta.url));
+const known = join(data, "known_hosts");
 const dir = mkdtempSync(join(tmpdir(), "terdesk-"));
 const button = () => page.getByRole("button", { name: "Bağlan", exact: true }).click();
 
@@ -63,7 +66,7 @@ await step("anahtar", async () => {
   await page.locator(".desk-icon").first().waitFor();
   check("anahtarla giriş", true);
   // Kayıt sonraki testler için parolaya dönsün.
-  const file = new URL("../.veri/servers.json", import.meta.url);
+  const file = join(data, "servers.json");
   const all = JSON.parse(readFileSync(file, "utf8"));
   check("kayıtta parola yok", !readFileSync(file, "utf8").includes("gizli-parola"));
   writeFileSync(file, JSON.stringify(all.map((p) => ({ ...p, auth: "password", keyPath: "" }))));
@@ -73,7 +76,7 @@ await step("kimlik", async () => {
   const good = readFileSync(known, "utf8");
   execFileSync("ssh-keygen", ["-q", "-t", "ed25519", "-N", "", "-f", join(dir, "sahte")]);
   const [type, body] = readFileSync(join(dir, "sahte.pub"), "utf8").split(" ");
-  writeFileSync(known, `[127.0.0.1]:2299 ${type} ${body}\n`);
+  writeFileSync(known, `[127.0.0.1]:${PORT} ${type} ${body}\n`);
   try {
     await page.reload();
     await page.locator(".server").first().click();

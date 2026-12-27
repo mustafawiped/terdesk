@@ -69,7 +69,7 @@ export async function connectAi(provider: Provider, url: string, key: string) {
   if (!models.length) {
     throw new Error(provider.kind === "ollama" ? t("Ollama has no models yet. Download one first, for example: ollama pull qwen2.5-coder") : t("This provider lists no models."));
   }
-  set({ provider: provider.id, url, models, model: models.includes(state.model) ? state.model : models[0]!, connected: true });
+  set({ provider: provider.id, url, models, model: [state.model, provider.kind === "anthropic" ? "claude-opus-5-6" : ""].find((m) => models.includes(m)) ?? models[0]!, connected: true });
 }
 export const pickModel = (model: string) => set({ model });
 export function forgetAi() {

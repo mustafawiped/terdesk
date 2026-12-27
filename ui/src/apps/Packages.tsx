@@ -1,10 +1,11 @@
 import { Download, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { memo, useCallback, useDeferredValue, useEffect, useMemo, useState, type FormEvent } from "react";
 import { must, useDesk, useLive, useWin } from "../desk";
 import { explain } from "../ipc";
 import { byName, bytes, matches } from "../lib/format";
 import { parseInstalled, parseSearch, type Package } from "../lib/parse";
 import * as sh from "../lib/shell";
+import { Loading } from "../ui";
 import { t } from "../i18n";
 
 type Tab = "installed" | "search";
@@ -50,13 +51,15 @@ export function Packages() {
   };
 
   const have = useMemo(() => new Set(installed?.map((p) => p.name)), [installed]);
-  const shownInstalled = useMemo(
-    () => (installed ?? []).filter((p) => !filter || matches(p.name, filter) || matches(p.summary, filter)).sort((a, b) => byName(a.name, b.name)),
-    [installed, filter],
-  );
+  const sorted = useMemo(() => (installed ?? []).toSorted((a, b) => byName(a.name, b.name)), [installed]);
+  // Binlerce satır yazmayı bekletmesin: kutu hemen, liste ardından güncellenir.
+  const asked = useDeferredValue(filter);
+  const shownInstalled = useMemo(() => (asked ? sorted.filter((p) => matches(p.name, asked) || matches(p.summary, asked)) : sorted), [sorted, asked]);
 
   const install = (p: Package) => sh.isPackage(p.name) && inTerminal(sh.aptInstall(root, p.name), t("Installing {0}", p.name));
-  const remove = (p: Package) => sh.isPackage(p.name) && inTerminal(sh.aptRemove(root, p.name), t("Removing {0}", p.name));
+  const remove = useCallback((p: Package) => {
+    if (sh.isPackage(p.name)) desk.open("terminal", { command: sh.aptRemove(root, p.name), title: t("Removing {0}", p.name), onExit: () => void load() });
+  }, [desk, root, load]);
 
   return (
     <div className="packages">
@@ -76,12 +79,9 @@ export function Packages() {
       </div>
       {problem ? <div className="empty"><p>{problem}</p></div> : (
         <div className="rows">
-          {tab === "installed" && (installed === null ? <p className="empty">{t("Reading packages…")}</p>
+          {tab === "installed" && (installed === null ? <Loading text={t("Reading packages…")} />
             : shownInstalled.length === 0 ? <p className="empty">{t("No matching packages.")}</p>
-            : shownInstalled.map((p) => (
-              <div key={p.name} className="item"><span><b>{p.name}</b><small>{p.summary}</small></span><small>{bytes(p.size)}</small>
-                <button className="icon-btn" title={t("Remove package {0}", p.name)} aria-label={t("Remove package {0}", p.name)} onClick={() => remove(p)}><Trash2 size={15} /></button></div>
-            )))}
+            : <Installed list={shownInstalled} onRemove={remove} />)}
           {tab === "search" && (found === null ? <p className="empty">{t("Search for the program you want to install.")}</p>
             : found.length === 0 ? <p className="empty">{t("No results. If the package list was never downloaded, check for updates in the Updates window first.")}</p>
             : found.map((p) => (
@@ -93,3 +93,20 @@ export function Packages() {
     </div>
   );
 }
+
+/** İlk ekranı dolduracak kadar satır. */
+const FIRST = 40;
+
+/** Pencere ilk satırlarla hemen açılır, binlercesi ardından eklenir. */
+const Installed = memo(function Installed({ list, onRemove }: { list: Package[]; onRemove(p: Package): void }) {
+  const ready = useDeferredValue(list, list.slice(0, FIRST));
+  return useMemo(() => ready.map((p) => <InstalledRow key={p.name} p={p} onRemove={onRemove} />), [ready, onRemove]);
+});
+
+const InstalledRow = memo(function InstalledRow({ p, onRemove }: { p: Package; onRemove(p: Package): void }) {
+  const label = t("Remove package {0}", p.name);
+  return (
+    <div className="item"><span><b>{p.name}</b><small>{p.summary}</small></span><small>{bytes(p.size)}</small>
+      <button className="icon-btn" title={label} aria-label={label} onClick={() => onRemove(p)}><Trash2 size={15} /></button></div>
+  );
+});

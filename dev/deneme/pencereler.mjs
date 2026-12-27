@@ -29,7 +29,7 @@ await step("taşan pencere", async () => {
   await page.waitForTimeout(600);
   await page.keyboard.type("echo deneme");
   await page.waitForTimeout(800);
-  check("taşan pencere masaüstünü kaydırmıyor", (await page.evaluate(() => Math.max(...[...document.querySelectorAll(".surface")].map((e) => e.scrollTop)))) === 0);
+  check("taşan pencere masaüstünü kaydırmıyor", (await page.evaluate(() => Math.max(...[...document.querySelectorAll("html, body, #root, .room, .desktop, .surface")].map((e) => e.scrollTop)))) === 0);
   await w.locator("header .x").click();
   const d = page.locator("dialog[open]");
   if (await d.isVisible()) await d.locator("button").last().click();
@@ -66,6 +66,7 @@ await step("pencere", async () => {
   await task("Komut günlüğü").click();
   await w.waitFor();
   await w.locator("header .x").click();
+  await settle();
   check("kapatma", (await page.locator("section.win").count()) === 0);
 });
 

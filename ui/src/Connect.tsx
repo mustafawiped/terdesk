@@ -89,7 +89,7 @@ export function Connect(props: {
         const at = saved.findIndex((s) => s.id === profile.id);
         await api.saveProfiles(at < 0 ? [...saved, profile] : saved.with(at, profile));
       }
-      props.onConnected({ id, info, profile, online: true });
+      props.onConnected({ id, info, profile, color: profile.color, online: true });
     } catch (e) {
       if (id !== null) void api.disconnect(id);
       setError(asAppError(e));
@@ -118,8 +118,7 @@ export function Connect(props: {
         <ul>
           {saved.map((p) => (
             <li key={p.id}>
-              <button className={`server ${form.id === p.id ? "on" : ""}`} onClick={() => pick(p)}>
-                <i style={{ background: hexOf(p.color) }} />
+              <button className={`server plate ${form.id === p.id ? "on" : ""}`} style={{ background: hexOf(p.color) }} onClick={() => pick(p)}>
                 <span><b>{p.name || p.host}</b><small>{p.user}@{p.host}{p.port !== 22 && `:${p.port}`}</small></span>
               </button>
               <button className="icon-btn" title={t("Remove from list")} aria-label={t("Remove server {0} from the list", p.name || p.host)} onClick={() => void forget(p)}>
@@ -157,7 +156,7 @@ export function Connect(props: {
         )}
       </section>
 
-      <form className="connect-form" onSubmit={submit}>
+      <form className="connect-form" aria-busy={busy} onSubmit={submit}>
         <h2>{form.id ? form.name || form.host : t("New connection")}</h2>
         <div className="row">
           <label className="grow">{t("Server address")}
@@ -211,7 +210,8 @@ export function Connect(props: {
 
         <fieldset className="swatches">
           <legend>{t("Desktop color")}</legend>
-          {COLORS.map((c) => (
+          {/* Özel renk Görünüm penceresinde seçilir; burada yalnızca durur ki sunucuya dokununca kaybolmasın. */}
+          {[...COLORS, ...(form.color.startsWith("#") ? [{ id: form.color, name: t("Custom color"), hex: hexOf(form.color) }] : [])].map((c) => (
             <label key={c.id} title={c.name}>
               <input type="radio" name="color" aria-label={c.name} checked={form.color === c.id} onChange={() => set({ color: c.id })} />
               <span style={{ background: c.hex }} />

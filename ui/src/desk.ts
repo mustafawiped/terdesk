@@ -4,6 +4,7 @@ import type { ExecResult, LocalFile, Profile } from "./ipc";
 import { friendly } from "./ipc";
 import { EXIT } from "./lib/shell";
 import type { CpuTicks, Entry, ServerInfo, Stats, UpdateInfo } from "./lib/parse";
+import type { ScreenWindow } from "./lib/assistant";
 import type { FolderFile } from "./lib/project";
 import { t } from "./i18n";
 
@@ -60,6 +61,8 @@ export interface TerminalProps {
   /** Kabuk açılınca satıra yazılır ama çalıştırılmaz. */
   typed?: string;
   title?: string;
+  /** Oturum sunucuda yaşar: pencereyi kapatmak onu bitirmez. `again` süren oturuma yeniden bağlanır. */
+  session?: { again: string };
   onExit?: (code: number | null) => void;
 }
 
@@ -72,10 +75,18 @@ export interface AppProps {
   services: null;
   updates: null;
   packages: null;
-  docker: null;
+  /** `pick`: seçili gelecek kapsayıcının adı. */
+  docker: { pick?: string };
   /** `drop`: masaüstüne bırakılan yerel klasör ve sunucuda bırakıldığı yer. */
   projects: { drop?: { path: string; dir: string } };
+  /** `target`: bir alan adının bağlanacağı kapı; form onunla açılır. */
+  routes: { target?: { port: number } };
+  guard: null;
+  /** `dir`: yeni oturum için öne çıkarılacak klasör. */
+  code: { dir?: string };
+  assistant: null;
   log: null;
+  settings: null;
 }
 export type AppId = keyof AppProps;
 
@@ -88,6 +99,10 @@ export interface Desk {
   confirm(o: ConfirmOptions): Promise<boolean>;
   ask(o: AskOptions): Promise<string | null>;
   toast(text: string, kind?: "info" | "error"): void;
+  /** Açık pencereler, en öndeki başta; asistanın kendisi sayılmaz. */
+  screen(): ScreenWindow[];
+  /** Pencerede o an görünen yazı. Düzenleyici, resim ve küçültülmüş pencerede null. */
+  look(window: number): string | null;
   /** Görev çubuğundaki güncelleme sayısını tazeler. */
   setUpdates(info: UpdateInfo): void;
   /** Dosyalar değişti: açık klasör pencereleri kendini yeniler. */
@@ -101,6 +116,13 @@ export interface Desk {
 
 export const DeskContext = createContext<Desk>(null!);
 export const useDesk = () => useContext(DeskContext);
+
+/** Masaüstünün rengi. `Desk` içinde olsaydı her renk denemesi açık pencerelerin hepsini yeniden yüklerdi. */
+export interface Wall {
+  color: string;
+  setColor(color: string): void;
+}
+export const WallContext = createContext<Wall>(null!);
 
 export interface Live {
   online: boolean;

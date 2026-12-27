@@ -27,13 +27,21 @@ export async function login(page, connect = "Bağlan") {
     const patched = body.replace(/export\s*\{([^}]*)\}/, (_, names) => "const __l = (e, h, o) => { (window.__olay ??= {})[e] = h; return listen(e, h, o); };\nexport {" + names.replace(/\blisten\b/, "__l as listen") + "}");
     await r.fulfill({ contentType: "text/javascript", body: patched });
   });
-  await page.reload();
+  await page.reload({ timeout: 30000 }); // Vite, dosya değiştikten sonra ilk açılışta yavaştır.
   await page.evaluate(() => (window.__sec = {}));
   await page.locator(".server").first().click();
   await page.locator("input[type=password]").fill("terdesk-deneme");
   await page.getByRole("button", { name: connect, exact: true }).click();
   await page.locator(".desk-icon").first().waitFor();
 }
+/** Siteler kişinin gerçek tarayıcısında açılırdı; yalnızca hangi adresin istendiği `window.__acilan` içine yazılır. */
+export const catchSites = (page) => page.route(/@tauri-apps_api_core\.js/, async (r) => {
+  const body = await (await r.fetch()).text();
+  const patched = body.replace(/export\s*\{([^}]*?)(\w+) as invoke,([^}]*)\}\s*from\s*("[^"]+")/, (_, a, name, b, from) =>
+    `export {${a}${b}} from ${from};\nimport { ${name} as __invoke } from ${from};\nexport const invoke = (c, a, o) => (c === "open_site" ? ((window.__acilan ??= []).push(a.url), Promise.resolve()) : __invoke(c, a, o));`);
+  if (patched === body) throw new Error("open_site yakalanamadı: Vite çıktısının biçimi değişmiş");
+  await r.fulfill({ contentType: "text/javascript", body: patched });
+});
 /** Canlı Rust testleriyle aynı değişkenler: başka adla ya da kapıyla açılmış bir deneme sunucusu için. */
 export const BOX = process.env.TERDESK_TEST_BOX ?? "terdesk-test";
 export const PORT = process.env.TERDESK_TEST_PORT ?? "2299";

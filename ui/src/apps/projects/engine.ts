@@ -49,7 +49,7 @@ export async function runSteps(e: Env, steps: Step[], report: (r: Run) => void):
   for (const [at, s] of steps.entries()) {
     report({ steps, at, error: null });
     try {
-      const r = await e.win.run(s.command, { sudo: s.sudo, timeout: s.timeout });
+      const r = await e.win.run(s.command, { sudo: s.sudo, timeout: s.timeout, stdin: s.stdin });
       if (r.code === 143) throw { kind: "cancelled" };
       if (r.code !== 0) {
         // Kurulum adımlarının çıktısı dosyada; penceredeki kayıt onu zaten gösteriyor.

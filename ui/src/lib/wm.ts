@@ -17,6 +17,8 @@ export interface Win<P = unknown> extends Rect {
   z: number;
   minimized: boolean;
   snap: Snap;
+  /** Sağ kenarda durur; sonra açılanlar üstüne değil yanına gelir. */
+  side?: boolean;
 }
 
 export interface Area {
@@ -31,7 +33,7 @@ export interface WmState {
 }
 
 export type WmAction =
-  | { type: "open"; app: string; props: unknown; title: string; w: number; h: number; area: Area }
+  | { type: "open"; app: string; props: unknown; title: string; w: number; h: number; area: Area; side?: boolean }
   | { type: "close"; id: number }
   | { type: "focus"; id: number }
   | { type: "minimize"; id: number }
@@ -78,16 +80,18 @@ export function wm(state: WmState, a: WmAction): WmState {
   });
   switch (a.type) {
     case "open": {
-      const w = Math.min(a.w, a.area.w - 32);
-      const h = Math.min(a.h, a.area.h - 32);
+      const beside = state.windows.find((w) => w.side && !w.minimized && !w.snap && w.x > a.area.w / 2);
+      const room = beside && !a.side ? beside.x : a.area.w;
+      const w = Math.min(a.w, room - 32);
+      const h = a.side ? a.area.h - 32 : Math.min(a.h, a.area.h - 32);
       // Üst üste binmesin diye her yeni pencere biraz kayar.
       const step = (state.windows.length % 7) * 28;
-      const x = clamp((a.area.w - w) / 2 - 60 + step, 16, a.area.w - w - 16);
+      const x = a.side ? room - w - 16 : clamp((room - w) / 2 - 60 + step, 16, room - w - 16);
       const y = clamp((a.area.h - h) / 2 - 60 + step, 16, a.area.h - h - 16);
       const win: Win = {
         id: state.nextId, app: a.app, props: a.props, title: a.title,
         x: Math.round(x), y: Math.round(y), w, h,
-        z: state.topZ + 1, minimized: false, snap: null,
+        z: state.topZ + 1, minimized: false, snap: null, ...(a.side && { side: true }),
       };
       return { windows: [...state.windows, win], nextId: state.nextId + 1, topZ: state.topZ + 1 };
     }

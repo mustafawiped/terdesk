@@ -15,7 +15,7 @@ const look = async (name) => {
   await page.waitForTimeout(400);
   const bad = await page.evaluate(() => {
     const own = "button, label, h1, h2, h3, h4, th, footer, header, .note, .banner, .tags, .empty, .task, dialog, .gauge, .lock, [role=tab]";
-    const seen = [...document.querySelectorAll(own)].filter((e) => e.offsetParent && !e.closest(".desk-icon, .lang, .xterm, .cm-editor, .item, tbody"));
+    const seen = [...document.querySelectorAll(own)].filter((e) => e.offsetParent && !e.closest(".desk-icon, .lang, .xterm, .code-screen, .cm-editor, .item, tbody"));
     const turkish = new Set(), cut = new Set();
     for (const e of seen) {
       for (const s of [e.innerText, e.title, e.getAttribute("aria-label")]) if (/[çğışöüÇĞİŞÖÜ]/.test(s ?? "")) turkish.add(s.slice(0, 80));

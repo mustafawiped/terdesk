@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import * as p from "./parse";
 import * as sh from "./shell";
-import { bytes, duration, matches } from "./format";
+import { bytes, duration, matches, percent, when } from "./format";
+import { locale } from "../i18n";
 import { active, emptyWm, frame, wm, type WmState } from "./wm";
 
 // Dil modül yüklenirken seçilir; hoisted, içe aktarmalardan önce çalışır.
@@ -164,6 +165,21 @@ describe("biçimler", () => {
     expect(duration(90061)).toBe("1 gün 1 sa");
     expect(matches("IŞIK.txt", "ışık")).toBe(true);
     expect(matches("INSTALL", "install")).toBe(true);
+    expect(matches("nginx", "apache")).toBe(false);
+    expect(matches("ışık.txt", "IŞIK")).toBe(true);
+    expect(matches("İzmir", "izmir")).toBe(true);
+    expect(matches("izmir", "İZMİR")).toBe(true);
+  });
+  it("bir kez kurulan biçimlendiriciler toLocaleString ile aynı metni verir", () => {
+    for (const n of [0, 0.04, 1.25, 7, 99.95, 100, 512.5, 1023])
+      for (const digits of [0, 1]) {
+        expect(percent(n, digits)).toBe((n / 100).toLocaleString(locale, { style: "percent", maximumFractionDigits: digits }));
+        expect(bytes(n * 1024)).toBe(n < 1 ? `${(n * 1024).toLocaleString(locale, { maximumFractionDigits: 0 })} B` : `${n.toLocaleString(locale, { maximumFractionDigits: n >= 100 ? 0 : 1 })} KB`);
+      }
+    const now = new Date();
+    expect(when(now.getTime() / 1000)).toBe(now.toLocaleString(locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }));
+    expect(when(86400 * 365)).toBe(new Date(86400 * 365_000).toLocaleString(locale, { day: "numeric", month: "short", year: "numeric" }));
+    expect(when(NaN)).toBe("Invalid Date");
   });
 });
 
@@ -178,6 +194,17 @@ describe("pencere yöneticisi", () => {
     s = wm(s, { type: "minimize", id: 1 });
     expect(active(s)?.id).toBe(2);
     expect(wm(s, { type: "close", id: 2 }).windows).toHaveLength(1);
+  });
+  it("yandaki pencerenin üstüne pencere açılmaz", () => {
+    const wide = { w: 1700, h: 990 };
+    const add = (s: WmState, app: string, side = false) => wm(s, { type: "open", app, props: null, title: app, w: side ? 520 : 1100, h: 700, area: wide, side });
+    let s = add(emptyWm, "assistant", true);
+    expect(s.windows[0]).toMatchObject({ x: 1164, y: 16, w: 520, h: 958 });
+    for (let i = 0; i < 9; i++) s = add(s, "files");
+    expect(s.windows.slice(1).every((w) => w.x >= 16 && w.x + w.w <= 1164 - 16)).toBe(true);
+    // Küçük ekranda yan yana sığmaz; pencere yine de kullanılabilir boyda açılır.
+    s = wm(wm(emptyWm, { type: "open", app: "assistant", props: null, title: "", w: 520, h: 700, area: { w: 900, h: 600 }, side: true }), { type: "open", app: "files", props: null, title: "", w: 880, h: 560, area: { w: 900, h: 600 } });
+    expect(s.windows[1]!.w).toBe(868);
   });
   it("yaslanan pencere eski boyutunu hatırlar", () => {
     let s = open(emptyWm);

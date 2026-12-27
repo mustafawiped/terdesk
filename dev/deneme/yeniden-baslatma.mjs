@@ -1,6 +1,6 @@
 // Tümünü güncelleme, yarım kurulum uyarısı ve sunucuyu gerçekten yeniden başlatma. Test sunucusu kapanıp açılır.
 import { execFileSync } from "node:child_process";
-import { attach, check, finish, login, ssh, step } from "./ortak.mjs";
+import { attach, BOX, check, finish, login, ssh, step } from "./ortak.mjs";
 const { page, problems } = await attach();
 await login(page);
 const win = (t) => page.locator("section.win", { has: page.locator("header h2", { hasText: t }) }).last();
@@ -53,12 +53,12 @@ await step("yeniden başlatma", async () => {
     await dialog.locator("input").fill("terdesk-deneme");
     await dialog.getByRole("button", { name: "Yetki ver" }).click();
   }
-  const state = () => execFileSync("docker", ["inspect", "-f", "{{.State.Running}}", "terdesk-test"], { encoding: "utf8" }).trim();
+  const state = () => execFileSync("docker", ["inspect", "-f", "{{.State.Running}}", BOX], { encoding: "utf8" }).trim();
   check("sunucu kapandı", await until(() => state() === "false", 30000));
   await page.getByText("Sunucuyla bağlantı koptu").waitFor({ timeout: 20000 });
   check("kopma bildiriliyor", true);
   // Kapsayıcıdaki systemd kendini yeniden açamaz; gerçek sunucunun açılışı burada taklit edilir.
-  execFileSync("docker", ["start", "terdesk-test"]);
+  execFileSync("docker", ["start", BOX]);
   await until(() => { try { return ssh("systemctl is-active ssh").trim() === "active"; } catch { return false; } }, 15000);
   await page.getByRole("button", { name: "Yeniden bağlan" }).click();
   await page.locator(".offline").waitFor({ state: "detached", timeout: 15000 });

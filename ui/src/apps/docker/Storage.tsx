@@ -5,6 +5,7 @@ import { byName } from "../../lib/format";
 import { parseImages, parseNetworks, parseUsage, parseVolumes, parseVolumeSizes, type Container } from "../../lib/parse";
 import * as sh from "../../lib/shell";
 import { useDocker, useListing } from "./shared";
+import { Loading } from "../../ui";
 import { t } from "../../i18n";
 
 const usedBy = (all: Container[]) => (all.length ? t("Used by: {0}", all.map((c) => c.name).join(", ")) : t("Not in use"));
@@ -22,7 +23,7 @@ export function Volumes() {
   }, [win, d.admin, d.version]);
 
   if (problem) return <p className="empty">{problem}</p>;
-  if (!data) return <p className="empty">{t("Reading volumes…")}</p>;
+  if (!data) return <Loading text={t("Reading volumes…")} />;
   if (data.length === 0) return <p className="empty">{t("This server has no Docker volumes.")}</p>;
   return (
     <div className="rows">
@@ -50,7 +51,7 @@ export function Networks() {
   const d = useDocker();
   const { data, problem } = useListing(sh.networks(), parseNetworks);
   if (problem) return <p className="empty">{problem}</p>;
-  if (!data) return <p className="empty">{t("Reading networks…")}</p>;
+  if (!data) return <Loading text={t("Reading networks…")} />;
   return (
     <div className="rows">
       {[...data].sort((a, b) => Number(BUILT_IN.has(a.name)) - Number(BUILT_IN.has(b.name)) || byName(a.name, b.name)).map((n) => {
@@ -78,7 +79,7 @@ export function Cleanup() {
   const usage = useListing(sh.dockerUsage(), parseUsage);
   const images = useListing(sh.images(), parseImages);
   if (usage.problem || images.problem) return <p className="empty">{usage.problem || images.problem}</p>;
-  if (!usage.data || !images.data) return <p className="empty">{t("Calculating disk use…")}</p>;
+  if (!usage.data || !images.data) return <Loading text={t("Calculating disk use…")} />;
 
   const row = (type: string) => usage.data!.find((u) => u.type === type);
   const stopped = d.containers.filter((c) => c.state === "exited" || c.state === "created" || c.state === "dead");

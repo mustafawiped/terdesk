@@ -6,10 +6,12 @@ use std::{
     collections::HashMap,
     net::SocketAddr,
     path::{Path, PathBuf},
+    pin::pin,
     sync::{
-        Arc, Mutex as StdMutex,
+        Arc, Mutex as StdMutex, Weak,
         atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering},
     },
+    task::Poll,
     time::Duration,
 };
 
@@ -90,7 +92,8 @@ struct Session {
     link: RwLock<Arc<Link>>,
     params: ConnectParams,
     sudo: Mutex<Sudo>,
-    exec_slots: Semaphore,
+    spare: Arc<StdMutex<Spare>>,
+    exec_slots: Arc<Semaphore>,
     transfer_slots: Semaphore,
     pty_slots: Arc<Semaphore>,
 }
@@ -101,11 +104,24 @@ impl Session {
             link: RwLock::new(Arc::new(link)),
             params: ConnectParams { accept_fingerprint: None, ..params },
             sudo: Mutex::new(Sudo::Unknown),
-            exec_slots: Semaphore::new(EXEC_SLOTS),
+            spare: Arc::default(),
+            exec_slots: Arc::new(Semaphore::new(EXEC_SLOTS)),
             transfer_slots: Semaphore::new(TRANSFER_SLOTS),
             pty_slots: Arc::new(Semaphore::new(PTY_SLOTS)),
         }
     }
+}
+
+/// Önceden açılmış, henüz komut almamış kanal. Sıradaki komut kanal açılmasını beklemez, bir gidiş geliş kazanır.
+/// Sunucudaki oturum sınırını zorlamaz: açılırken boş bir komut yerini tutar ve kanal isteyen herkes önce bunu alır.
+#[derive(Default)]
+enum Spare {
+    #[default]
+    Empty,
+    Opening(Weak<Link>),
+    Ready(Weak<Link>, russh::Channel<client::Msg>),
+    /// Sunucu fazladan kanala yer vermedi (düşük MaxSessions); bu bağlantıda bir daha denenmez.
+    Refused(Weak<Link>),
 }
 
 enum PtyInput {
@@ -499,6 +515,7 @@ pub async fn connect(
 pub async fn reconnect(app: AppHandle, state: State<'_, Sessions>, session: u64) -> Result<()> {
     let s = state.get(session).await?;
     let link = Arc::new(open(&s.params, known_hosts_file()?, notifier(&app, session)).await?);
+    *s.spare.lock().unwrap() = Spare::Empty;
     std::mem::replace(&mut *s.link.write().await, link.clone()).disarm();
     link.arm();
     Ok(())
@@ -597,18 +614,75 @@ impl Preamble {
     }
 }
 
+/// Bu bağlantının hazır kanalı. Sunucunun bu arada kapattığı kanal atılır.
+async fn take_spare(spare: &StdMutex<Spare>, link: &Arc<Link>) -> Option<russh::Channel<client::Msg>> {
+    let mut channel = {
+        let mut spare = spare.lock().unwrap();
+        match std::mem::take(&mut *spare) {
+            Spare::Ready(of, channel) if of.ptr_eq(&Arc::downgrade(link)) => channel,
+            Spare::Ready(..) => return None,
+            other => {
+                *spare = other;
+                return None;
+            }
+        }
+    };
+    // Komut almamış kanala yalnızca kapandığı haberi gelebilir.
+    let closed = std::future::poll_fn(|cx| Poll::Ready(pin!(channel.wait()).poll(cx).is_ready())).await;
+    if closed {
+        let _ = channel.close().await;
+        return None;
+    }
+    Some(channel)
+}
+
+/// Sıradaki komut için arkada bir kanal açar. Bütün komut yerleri doluysa açmaz.
+fn prepare_spare(session: &Session, link: &Arc<Link>) {
+    let mut now = session.spare.lock().unwrap();
+    match &*now {
+        Spare::Ready(of, _) | Spare::Opening(of) | Spare::Refused(of) if of.ptr_eq(&Arc::downgrade(link)) => return,
+        _ => {}
+    }
+    let Ok(slot) = session.exec_slots.clone().try_acquire_owned() else { return };
+    *now = Spare::Opening(Arc::downgrade(link));
+    let (spare, link) = (session.spare.clone(), link.clone());
+    tokio::spawn(async move {
+        let opened = link.handle.channel_open_session().await;
+        let of = Arc::downgrade(&link);
+        let mut now = spare.lock().unwrap();
+        // Bu arada yeniden bağlanıldıysa kanal eskisinindir.
+        if matches!(&*now, Spare::Opening(asked) if asked.ptr_eq(&of)) {
+            *now = match opened {
+                Ok(channel) => Spare::Ready(of, channel),
+                Err(russh::Error::ChannelOpenFailure(_)) => Spare::Refused(of),
+                Err(_) => Spare::Empty,
+            };
+        }
+        // Yer ancak kanal hazır olunca bırakılır: sırada bekleyen komut onu alır, toplam sınırı aşmaz.
+        drop(slot);
+    });
+}
+
 /// Kanal açar. sshd biten kanalın yerini hemen boşaltmaz, bu yüzden "yer yok" yanıtında biraz beklenir.
 /// Bekleyen vazgeçse bile açılan kanal kapatılır, yoksa sunucuda bir oturum hakkı boşuna tutulurdu.
-async fn open_channel(link: Arc<Link>) -> Result<russh::Channel<client::Msg>> {
+async fn open_channel(session: &Session, link: Arc<Link>) -> Result<russh::Channel<client::Msg>> {
     if link.handle.is_closed() {
         return Err(AppError::Disconnected);
     }
+    if let Some(ready) = take_spare(&session.spare, &link).await {
+        return Ok(ready);
+    }
+    let spare = session.spare.clone();
     let (tx, rx) = oneshot::channel();
     tokio::spawn(async move {
         let mut pause = Duration::from_millis(25);
         let opened = loop {
             match link.handle.channel_open_session().await {
                 Err(russh::Error::ChannelOpenFailure(_)) if pause < Duration::from_secs(3) && !tx.is_closed() => {
+                    // Son boş yeri o sırada açılan hazır kanal almış olabilir.
+                    if let Some(ready) = take_spare(&spare, &link).await {
+                        break Ok(ready);
+                    }
                     tokio::time::sleep(pause).await;
                     pause *= 2;
                 }
@@ -637,9 +711,10 @@ async fn run(
     let mut stop = std::pin::pin!(stop);
     let link = session.link.read().await.clone();
     let channel = tokio::select! {
-        c = open_channel(link.clone()) => c?,
+        c = open_channel(session, link.clone()) => c?,
         e = &mut stop => return Err(e),
     };
+    prepare_spare(session, &link);
     let (mut reader, writer) = channel.split();
     let downloading = matches!(sink, Sink::File(_));
 
@@ -849,6 +924,16 @@ async fn sudo_accepts(s: &Session, password: &str) -> Result<u32> {
     quiet(s, "sudo -S -k -p '' true", format!("{password}\n").into_bytes()).await
 }
 
+/// Parola gerekmiyorsa nedeni. İki soru tek komutta sorulur ki uzak sunucuda iki kez beklenmesin.
+async fn ask_sudo(s: &Session) -> Result<Option<Sudo>> {
+    let ask = "test \"$(id -u)\" = 0 && exit 10; sudo -k -n true && exit 11; exit 12";
+    Ok(match quiet(s, &format!("sh -c {}", quote(ask)), vec![]).await? {
+        10 => Some(Sudo::NotNeeded),
+        11 => Some(Sudo::NoPassword),
+        _ => None,
+    })
+}
+
 /// true: yönetici komutları parola sormadan çalıştırılabilir durumda.
 #[tauri::command]
 pub async fn sudo_status(state: State<'_, Sessions>, session: u64) -> Result<bool> {
@@ -856,13 +941,7 @@ pub async fn sudo_status(state: State<'_, Sessions>, session: u64) -> Result<boo
     if !matches!(*s.sudo.lock().await, Sudo::Unknown) {
         return Ok(true);
     }
-    let found = if quiet(&s, "test \"$(id -u)\" = 0", vec![]).await? == 0 {
-        Sudo::NotNeeded
-    } else if quiet(&s, "sudo -k -n true", vec![]).await? == 0 {
-        Sudo::NoPassword
-    } else {
-        return Ok(false);
-    };
+    let Some(found) = ask_sudo(&s).await? else { return Ok(false) };
     *s.sudo.lock().await = found;
     Ok(true)
 }
@@ -1123,7 +1202,7 @@ async fn start_pty(
     })?;
     let link = s.link.read().await.clone();
     let start = async {
-        let channel = open_channel(link).await?;
+        let channel = open_channel(s, link).await?;
         channel.request_pty(false, "xterm-256color", cols, rows, 0, 0, &[]).await?;
         match command {
             Some(c) => channel.exec(true, format!("sh -c {}", quote(&c))).await?,

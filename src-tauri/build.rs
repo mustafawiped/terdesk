@@ -28,6 +28,7 @@ fn main() {
             "read_folder_texts",
             "ai_connect",
             "ai_ask",
+            "ai_chat",
             "ai_cancel",
             "ai_forget",
         ]),
