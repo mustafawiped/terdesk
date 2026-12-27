@@ -1,0 +1,6 @@
+# Sunucuya olduğu gibi giden ya da Linux'ta çalışan dosyalar, Windows'ta da LF kalır.
+*.py text eol=lf
+*.sh text eol=lf
+Dockerfile text eol=lf
+# Sunucu çıktısı örneği; testler onu sunucudan geldiği gibi okur.
+*.sample.txt text eol=lf
