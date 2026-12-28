@@ -120,6 +120,24 @@ gh attestation verify <the file you downloaded> --repo mustafawiped/terdesk
 
 Deleted files do not go to a trash folder. To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
+## Tried on a real server
+
+The new windows of 0.3.0 were first tested on example servers. This is where they stand on a real one, as of 28 December 2026:
+
+| Part | On a real server |
+|---|---|
+| Telegram | ✅ Worked |
+| Automatic updates | ✅ Worked |
+| HTTPS certificate from Let's Encrypt | ✅ Worked |
+| Signing in to Claude Code on the server | ✅ Worked |
+| Going back to a PostgreSQL backup | ✅ Worked |
+| Routing map and assistant with a real API key | Not confirmed yet |
+| Removing the nightly security job | Not confirmed yet |
+| Dragging a project folder from Windows | Not confirmed yet |
+
+That is one server, the author's own, so yours may differ. If something works or breaks on yours,
+[please say so](https://github.com/mustafawiped/terdesk/issues) and this table will grow.
+
 ## Not there yet
 
 macOS and Linux builds, jump hosts (ProxyJump), two-factor login and saved passwords.

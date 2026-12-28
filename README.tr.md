@@ -119,6 +119,24 @@ gh attestation verify <indirdiğin dosya> --repo mustafawiped/terdesk
 - Silinen dosya çöp kutusuna gitmez, geri alınamaz.
 - Kayıtlı sunucular `%APPDATA%\dev.mustafawiped.terdesk\servers.json` içindedir, parola içermez.
 
+## Gerçek sunucuda denenenler
+
+0.3.0'ın yeni pencereleri önce örnek sunucularda denendi. 28 Aralık 2026 itibarıyla gerçek bir sunucudaki durum:
+
+| Parça | Gerçek sunucuda |
+|---|---|
+| Telegram | ✅ Çalıştı |
+| Otomatik güncelleme | ✅ Çalıştı |
+| Let's Encrypt ile HTTPS sertifikası | ✅ Çalıştı |
+| Sunucuda Claude Code girişi | ✅ Çalıştı |
+| PostgreSQL'i yedekten döndürme | ✅ Çalıştı |
+| Yönlendirme haritası ve gerçek API anahtarıyla asistan | Henüz doğrulanmadı |
+| Gece güvenlik görevini kaldırma | Henüz doğrulanmadı |
+| Windows'tan proje klasörü sürükleme | Henüz doğrulanmadı |
+
+Bu tek bir sunucu, geliştiricinin kendi sunucusu; seninkinde farklı olabilir. Sende çalışan ya da çalışmayan bir şey olursa
+[bildir](https://github.com/mustafawiped/terdesk/issues), tabloya eklensin.
+
 ## Şimdilik yok
 
 macOS ve Linux sürümleri. Ara sunucu (ProxyJump), iki adımlı giriş, parola hatırlama. 2 MB'tan büyük ve UTF-8 olmayan dosyalar
