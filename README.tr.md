@@ -130,9 +130,9 @@ gh attestation verify <indirdiğin dosya> --repo mustafawiped/terdesk
 | Let's Encrypt ile HTTPS sertifikası | ✅ Çalıştı |
 | Sunucuda Claude Code girişi | ✅ Çalıştı |
 | PostgreSQL'i yedekten döndürme | ✅ Çalıştı |
-| Yönlendirme haritası ve gerçek API anahtarıyla asistan | Henüz doğrulanmadı |
-| Gece güvenlik görevini kaldırma | Henüz doğrulanmadı |
-| Windows'tan proje klasörü sürükleme | Henüz doğrulanmadı |
+| Yönlendirme haritası ve gerçek API anahtarıyla asistan | ✅ Çalıştı |
+| Gece güvenlik görevini kaldırma | ✅ Çalıştı |
+| Windows'tan proje klasörü sürükleme | ✅ Çalıştı |
 
 Bu tek bir sunucu, geliştiricinin kendi sunucusu; seninkinde farklı olabilir. Sende çalışan ya da çalışmayan bir şey olursa
 [bildir](https://github.com/mustafawiped/terdesk/issues), tabloya eklensin.

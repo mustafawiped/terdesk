@@ -131,9 +131,9 @@ The new windows of 0.3.0 were first tested on example servers. This is where the
 | HTTPS certificate from Let's Encrypt | ✅ Worked |
 | Signing in to Claude Code on the server | ✅ Worked |
 | Going back to a PostgreSQL backup | ✅ Worked |
-| Routing map and assistant with a real API key | Not confirmed yet |
-| Removing the nightly security job | Not confirmed yet |
-| Dragging a project folder from Windows | Not confirmed yet |
+| Routing map and assistant with a real API key | ✅ Worked |
+| Removing the nightly security job | ✅ Worked |
+| Dragging a project folder from Windows | ✅ Worked |
 
 That is one server, the author's own, so yours may differ. If something works or breaks on yours,
 [please say so](https://github.com/mustafawiped/terdesk/issues) and this table will grow.
