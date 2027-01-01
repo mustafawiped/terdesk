@@ -118,7 +118,8 @@ gh attestation verify <the file you downloaded> --repo mustafawiped/terdesk
 - No AI is contacted unless you connect one or have saved a key for it.
 - Deleting, stopping and killing ask first and show the exact command.
 
-Deleted files do not go to a trash folder. To report a vulnerability, see [SECURITY.md](SECURITY.md).
+Deleted files do not go to a trash folder. What is stored and what is sent to whom is in the [privacy policy](PRIVACY.md).
+To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
 ## Tried on a real server
 

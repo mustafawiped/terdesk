@@ -119,6 +119,8 @@ gh attestation verify <indirdiğin dosya> --repo mustafawiped/terdesk
 - Silinen dosya çöp kutusuna gitmez, geri alınamaz.
 - Kayıtlı sunucular `%APPDATA%\dev.mustafawiped.terdesk\servers.json` içindedir, parola içermez.
 
+Neyin saklandığı ve kime ne gönderildiği [gizlilik politikasında](PRIVACY.tr.md) yazar.
+
 ## Gerçek sunucuda denenenler
 
 0.3.0'ın yeni pencereleri önce örnek sunucularda denendi. 28 Aralık 2026 itibarıyla gerçek bir sunucudaki durum:
